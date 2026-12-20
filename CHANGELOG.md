@@ -6,7 +6,7 @@ and NOTICE.md for the project's history.
 ModView Mini-Studio grew out of ModView 3.1 and starts its own numbering at
 1.0.0. The 3.x sections below are ModView 3's.
 
-## [2.1.0] - unreleased
+## [2.1.0] - 2026-12-20
 
 - **Fixed: a name tag on a skin's first line made the skin grey in game.** A lone word there (kept for model browsers) is read by the game as a part name and shifts every line after it. The skin editor now writes it as `name,*off` (the word stays, the game ignores it), recognises that form when reading, and its game check warns about the bare form.
 - **Merge pk3s** (Studio > Merge pk3s, toolbar Merge pk3s): several pk3s into one with no overwrites. Identical files are kept once; a different file under a taken name gets a new name from a pattern (`{name}_{n}`, `{pk3}`), and the skins and shaders of its pk3 are rewritten to match. Skins move with their menu picture and layers file, clashing shader names are renamed, fixed-name files (model.glm, animation.cfg, sounds) keep the first copy and are reported. Shows what will be renamed first; the merged pk3s can be moved to `ministudio_backups` afterwards.
