@@ -14,6 +14,8 @@ ModView itself grew out of Raven Software's original tool (Ste Cork, with Mike C
 
 ---
 
+**New here?** [TUTORIAL.md](TUTORIAL.md) walks through every tool step by step, with two worked examples on the game's own Kyle: a green and mustard recolor exported as a menu skin, and a metal shader for his belt.
+
 ## Quick start
 
 1. Download the zip from the [Releases page](../../releases) and unpack it anywhere. `ModViewMiniStudio.exe` is the whole program, nothing to install.

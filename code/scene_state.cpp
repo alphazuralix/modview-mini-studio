@@ -163,19 +163,23 @@ void SceneState_Save()
 		WRITE_STRING("sequence", psSeqName);
 	}
 
-	// Skin - base skin + part overrides
-	if (pContainer && !pContainer->strCurrentSkinFile.empty()) {
+	// Skin - base skin + part overrides. Not the temporary skins Mini-Studio's tools put on the model while they
+	// are open ("~edit", "head_~edit", "~franken" ...): they are gone next time, and re-applying one would leave
+	// the model with every surface switched off
+	#define REAL_SKIN(str) (!(str).empty() && (str).find('~') == std::string::npos)
+	if (pContainer && REAL_SKIN(pContainer->strCurrentSkinFile)) {
 		WRITE_STRING("skin", pContainer->strCurrentSkinFile.c_str());
 	}
-	if (pContainer && !pContainer->strCurrentPartSkin_Head.empty()) {
+	if (pContainer && REAL_SKIN(pContainer->strCurrentPartSkin_Head)) {
 		WRITE_STRING("skinHead", pContainer->strCurrentPartSkin_Head.c_str());
 	}
-	if (pContainer && !pContainer->strCurrentPartSkin_Torso.empty()) {
+	if (pContainer && REAL_SKIN(pContainer->strCurrentPartSkin_Torso)) {
 		WRITE_STRING("skinTorso", pContainer->strCurrentPartSkin_Torso.c_str());
 	}
-	if (pContainer && !pContainer->strCurrentPartSkin_Lower.empty()) {
+	if (pContainer && REAL_SKIN(pContainer->strCurrentPartSkin_Lower)) {
 		WRITE_STRING("skinLower", pContainer->strCurrentPartSkin_Lower.c_str());
 	}
+	#undef REAL_SKIN
 
 	// Entity color
 	WRITE_INT("entityR", AppVars.entityRGBA[0], 255);
@@ -368,19 +372,28 @@ void SceneState_Restore(LPCSTR psModelPath)
 	AppVars.saberCustomColor[1][1] = (byte)JsonGetInt(block, "saberLCustG", 255);
 	AppVars.saberCustomColor[1][2] = (byte)JsonGetInt(block, "saberLCustB", 255);
 
-	// Restore skins: base skin first, then part overrides on top
+	// Restore skins: base skin first, then part overrides on top. Only skins the model still has: a remembered
+	// name that is gone (a skin file deleted since, or a tool's temporary "~edit" saved by an older version) would
+	// switch every surface off and the model would not show at all
 	ModelHandle_t hModel = Model_GetPrimaryHandle();
+	ModelContainer_t *pSkinCont = hModel ? ModelContainer_FindFromModelHandle(hModel) : NULL;
+	auto haveSkin = [&](const CString &name) -> bool
+	{
+		if (name.IsEmpty() || !pSkinCont || name.Find('~') >= 0) return false;
+		CString low(name); low.MakeLower();
+		return pSkinCont->OldSkinSets.find((LPCSTR)low) != pSkinCont->OldSkinSets.end() || pSkinCont->OldSkinSets.find((LPCSTR)name) != pSkinCont->OldSkinSets.end();
+	};
 	CString skin = JsonGetString(block, "skin");
-	if (!skin.IsEmpty() && hModel) {
+	if (haveSkin(skin)) {
 		Model_ApplyOldSkin(hModel, skin);
 	}
 	// Apply part skins (head_, torso_, lower_) on top of the base
 	CString skinHead = JsonGetString(block, "skinHead");
 	CString skinTorso = JsonGetString(block, "skinTorso");
 	CString skinLower = JsonGetString(block, "skinLower");
-	if (!skinHead.IsEmpty() && hModel) Model_ApplyOldSkin(hModel, skinHead);
-	if (!skinTorso.IsEmpty() && hModel) Model_ApplyOldSkin(hModel, skinTorso);
-	if (!skinLower.IsEmpty() && hModel) Model_ApplyOldSkin(hModel, skinLower);
+	if (haveSkin(skinHead)) Model_ApplyOldSkin(hModel, skinHead);
+	if (haveSkin(skinTorso)) Model_ApplyOldSkin(hModel, skinTorso);
+	if (haveSkin(skinLower)) Model_ApplyOldSkin(hModel, skinLower);
 
 	// Restore animation sequence
 	CString seq = JsonGetString(block, "sequence");

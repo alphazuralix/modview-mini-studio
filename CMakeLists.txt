@@ -1,11 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
 
 # Release version - overridden by CI (-DMODVIEW_VERSION_STRING="1.0.0"). Local
-# dev builds use "2.1.0-dev". The About dialog and VS_VERSION_INFO resources
+# dev builds use "2.1.1-dev". The About dialog and VS_VERSION_INFO resources
 # both pick this up via modview_version.h generated below.
 # ModView Mini-Studio started its own numbering at 1.0.0 (it grew out of ModView 3).
 if(NOT DEFINED MODVIEW_VERSION_STRING)
-    set(MODVIEW_VERSION_STRING "2.1.0-dev")
+    set(MODVIEW_VERSION_STRING "2.1.1-dev")
 endif()
 
 # Parse X.Y[.Z][-suffix] into numeric MAJOR/MINOR/PATCH. We only use the
