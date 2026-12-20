@@ -6,7 +6,7 @@ and NOTICE.md for the project's history.
 ModView Mini-Studio grew out of ModView 3.1 and starts its own numbering at
 1.0.0. The 3.x sections below are ModView 3's.
 
-## [2.1.1] - unreleased
+## [2.1.1] - 2026-12-20
 
 - **Fixed: a model could open with nothing drawn.** ModView remembers each model's last skin; when a model was closed while the skin editor (or Frankenlab) showed its temporary skin, that name was remembered and put back next time, and since it no longer exists every surface was switched off. Temporary skins are no longer remembered, and a remembered skin the model doesn't have any more is skipped.
 - **TUTORIAL.md:** a step-by-step guide to every tool, with worked examples on Kyle (a vegetation green and mustard recolor exported as a menu skin, a metal shader for his belt) and screenshots.
