@@ -119,7 +119,8 @@ public:
 	}
 
 	std::vector<SkinRow>				m_rows;
-	std::string						m_tag;		// a lone first line (often the model's name): the name EternalJK's model browser finds it by; kept as is
+	std::string						m_tag;		// a name tag on the first line (often the model's name), kept; written as "tag,*off" (see BuildText)
+	bool							m_bTagBare = false;	// the file had it as a lone word, which the game misreads
 	std::string							m_file;			// "model_default.skin"
 	bool								m_dirty;
 	bool								m_bUpdating;
@@ -393,6 +394,7 @@ int CSkinEd::RowsFromText(const std::string &text)
 	size_t pos = 0;
 	bool bFirst = true;
 	m_tag.clear();
+	m_bTagBare = false;
 	while (pos <= txt.size())
 	{
 		size_t e = txt.find('\n', pos);
@@ -402,8 +404,19 @@ int CSkinEd::RowsFromText(const std::string &text)
 		size_t c = line.find(',');
 		if (bFirst && c == std::string::npos && line.find_first_of(" \t") == std::string::npos)
 		{
-			// a single word on the first line is a name tag (EternalJK's custom model browser lists and searches by it)
-			m_tag = line; bFirst = false; continue;
+			// a single word on the first line is a name tag (some skins carry the model's name there for model browsers).
+			// The game itself reads it as a part name, which shifts every pair after it (the skin shows grey), so it is
+			// written back as "tag,*off": the word stays, the game ignores a part that doesn't exist
+			m_tag = line; m_bTagBare = true; bFirst = false; continue;
+		}
+		if (bFirst && c != std::string::npos && Low(Trim(line.substr(c + 1))) == "*off" && line.find('/') == std::string::npos)
+		{
+			// the same tag already written the safe way; it is a tag if the model has no part of that name
+			std::string w = Trim(line.substr(0, c));
+			bool bSurf = false;
+			const std::vector<RecolorSurface_t> &surfs = Recolor_Surfaces();
+			for (size_t i = 0; i < surfs.size() && !bSurf; i++) bSurf = Low(surfs[i].name) == Low(w);
+			if (!bSurf && !surfs.empty()) { m_tag = w; bFirst = false; continue; }
 		}
 		bFirst = false;
 		SkinRow r;
@@ -417,7 +430,7 @@ int CSkinEd::RowsFromText(const std::string &text)
 std::string CSkinEd::BuildText(void) const
 {
 	std::string o;
-	if (!m_tag.empty()) o += m_tag + "\r\n";		// the name tag stays the first line
+	if (!m_tag.empty()) o += m_tag + ",*off\r\n";	// the name tag stays the first line, as a pair the game ignores
 	for (size_t i = 0; i < m_rows.size(); i++)
 		if (!m_rows[i].surf.empty()) o += m_rows[i].surf + "," + m_rows[i].tex + "\r\n";
 	return o;
@@ -852,8 +865,9 @@ std::string CSkinEd::MPReport(std::vector<std::string> &fixIcons, bool &needDefa
 		if (stray)
 			rep += "- " + m_file + " has " + std::to_string((long long)stray) + " line(s) without a comma after its first line (the first: '" + first + "'). "
 				   "The game can misread every line after it, so those parts show untextured. Optimize (fix known quirks) removes them.\n";
-		if (!m_tag.empty())
-			rep += "- (info) The first line '" + m_tag + "' is a name tag: EternalJK's custom model browser finds the model by it. It is kept as it is.\n";
+		if (!m_tag.empty() && m_bTagBare)
+			rep += "- The first line of " + m_file + " is the single word '" + m_tag + "' (a name tag). The game reads it as a part name, so every line after it "
+				   "shifts and the skin shows grey in game. Saving writes it as '" + m_tag + ",*off': the word stays, the game ignores it.\n";
 	}
 
 	std::vector<std::string> skins;

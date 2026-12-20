@@ -23,6 +23,7 @@
 #define ID_STUDIO_DOCK		40126
 #define ID_STUDIO_BAR		40127
 #define ID_SH_FIXES			40128
+#define ID_PK3_MERGE		40129
 #define ID_LY_FLOAT			40131
 #define ID_LY_RIGHT			40132
 #define ID_LY_LEFT			40133

@@ -984,6 +984,7 @@ bool RecolorUI_HandleCommand(UINT nID)
 		case ID_SH_CHECK:		ShaderTools_CheckPk3(AfxGetMainWnd()); return true;
 		case ID_SH_COPY:		ShaderTools_CopyShaders(AfxGetMainWnd()); return true;
 		case ID_SH_FIXES:		{ extern void ShaderFix_Show(CWnd *); ShaderFix_Show(AfxGetMainWnd()); return true; }
+		case ID_PK3_MERGE:		{ extern void Pk3Merge_Show(CWnd *); Pk3Merge_Show(AfxGetMainWnd()); return true; }
 		case ID_STUDIO_DOCK:	Studio_SetDocking(!Studio_Docking()); return true;
 		case ID_STUDIO_BAR:
 		{
@@ -1039,6 +1040,8 @@ void RecolorUI_InstallMenu(CWnd *pMainFrame)
 	st.AppendMenu(MF_STRING, ID_SH_CHECK, "&Check and tidy the shaders of a pk3...");
 	st.AppendMenu(MF_STRING, ID_SH_COPY, "C&opy shaders from another pk3...");
 	st.AppendMenu(MF_STRING, ID_SH_FIXES, "Shader fi&xes (learn a fix, apply it to every model on the mesh)...");
+	st.AppendMenu(MF_SEPARATOR);
+	st.AppendMenu(MF_STRING, ID_PK3_MERGE, "&Merge pk3s (no overwrites)...");
 	st.AppendMenu(MF_SEPARATOR);
 	st.AppendMenu(MF_STRING, ID_STUDIO_DOCK, "Open the tools in the Studio &pane (tabs)");
 	st.AppendMenu(MF_STRING, ID_STUDIO_BAR, "Studio tool&bar");

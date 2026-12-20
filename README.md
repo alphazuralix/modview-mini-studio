@@ -97,8 +97,8 @@ Open it from **Studio > Skin editor / optimizer...** (or **Skin editor** on the 
 
 - **The table.** One line per surface: the surface name, the texture or shader it uses, and a check. Clicking a line highlights that surface on the model. Colors: green is fine, orange means a duplicate, a surface the model doesn't have, or two lines fighting over one surface, red means the texture or shader can't be found, gray is hidden (`*off`).
 - **Editing.** Type a texture or shader path and press **Apply to line(s)**, or use **Textures...** / **Shaders...** to pick from everything that's available in your loose files and pk3s. **Hide (\*off)** hides a surface. **Add missing surfaces** adds the surfaces the model has but the skin doesn't mention. **Delete line(s)** removes lines. **New skin...** starts a fresh skin file.
-- **Name tag.** A single word on a skin's first line (often the model's name, on top of its `model_default.skin`) is kept as it is: EternalJK's custom model browser finds the model by it. Only lines without a comma further down are treated as mistakes.
-- **Optimize.** Tick what you want and press **Optimize now**: fix stray lines and wrong slashes or spaces (not the lone name tag some skins start with, see above), remove duplicate lines, remove lines for surfaces the model doesn't have, sort in model order, and optionally drop lines whose texture is missing. The status line tells you how many of each were done. Nothing changes on disk until you save.
+- **Name tag.** Some skins carry a single word on their first line (often the model's name, on top of its `model_default.skin`) for model browsers to find. The game itself reads that word as a part name, so every line after it shifts and the skin shows grey in game. Mini-Studio keeps the word but writes it as `name,*off`, which the game ignores; the game check warns about the bare form.
+- **Optimize.** Tick what you want and press **Optimize now**: fix stray lines and wrong slashes or spaces (a name tag on the first line is kept, see above), remove duplicate lines, remove lines for surfaces the model doesn't have, sort in model order, and optionally drop lines whose texture is missing. The status line tells you how many of each were done. Nothing changes on disk until you save.
 - **Multiplayer character menu.** Three helpers for the "my skin doesn't show up in the game's character menu" problem:
   - **Check why it may not show...** reports a missing `model_default.skin`, skins with no `icon_<name>` picture, a model folder name with a space, a missing `sounds.cfg`, and missing textures.
   - **Make this the default skin...** writes the current table as `model_default.skin` (plus a menu picture if there isn't one).
@@ -132,6 +132,16 @@ The tidy files are saved as a new version of the pk3, into the pk3 itself (with 
 
 ### Copy shaders from another pk3
 **Studio > Copy shaders from another pk3...** (or **Copy shaders**): pick a pk3 (or a `.shader` file), tick the shaders you want, and they are added to the pk3 of the model on screen, with the images they use. Your own shaders are never changed unless you say so: when one of theirs has the same name as one of yours, it asks every time: **keep mine**, **replace mine**, or **add theirs renamed** (`<name>_<source>`). An image of theirs that would clash with one of yours comes in under a new name too. It saves the same three ways as the shader check.
+
+### Merge pk3s
+**Studio > Merge pk3s** (or **Merge pk3s** on the toolbar) puts several pk3s into one, for example a handful of recolor exports of the same character, without anything overwriting anything else. Add the pk3s (several at once is fine) and put them in order: the first one keeps its names.
+
+- A later file with the same name and the same contents is kept once.
+- A later file with the same name but different contents gets a new name from the **rename pattern** (`{name}_{n}` by default; `{pk3}` puts in the name of the pk3 it came from), and that pk3's own skins and shaders are changed to point at the new name, so every skin still looks as it did. Two exports that were both called `recolor`, say, come out as `recolor` and `recolor_2`, each with its own textures and menu picture.
+- A skin, its menu picture and its layers file are renamed together. A shader name that two pk3s define differently (the game would only use one) is renamed in the later one.
+- Files the game finds by their exact name (`model.glm`, `animation.cfg`, sounds ...) can't be renamed: the first pk3's copy is used, and the report lists the others.
+
+You get a summary of what will be renamed before anything is written. Afterwards the merged pk3s are moved to `GameData\ministudio_backups` (untick it to keep them), since the game would otherwise load everything twice. Moving files between folders by hand inside a pk3 breaks skins: their lines and shaders still point at the old folder, and a model folder without its `model.glm` shows up grey in game.
 
 ### Frankenlab
 **Studio > Frankenlab (mix skins)...** builds a new skin out of the skins you already have, and shows every change on the model at once:

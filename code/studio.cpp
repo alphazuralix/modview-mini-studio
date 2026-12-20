@@ -265,6 +265,7 @@ const BarButton_t g_bar[] = {
 	{ ID_SH_CHECK,		"Check shaders",	"Check and tidy up the shaders of a pk3 (broken braces, stray text, duplicates, missing images)" },
 	{ ID_SH_COPY,		"Copy shaders",		"Copy shaders from another pk3 into this model's pk3, without changing yours" },
 	{ ID_SH_FIXES,		"Shader fix",		"Shader fixes: learn a fix from a good shader file and apply it to every model on that mesh" },
+	{ ID_PK3_MERGE,		"Merge pk3s",		"Merge several pk3s into one: clashing names get renamed, nothing is overwritten" },
 	{ 0, NULL, NULL },
 	{ ID_SETTINGS,		"Settings",			"Settings: the .pk3 right-click entry, the skeleton copy ..." },
 };
