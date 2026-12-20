@@ -1,0 +1,246 @@
+name: build
+
+permissions:
+  contents: write
+
+# Manual trigger only. No scheduled builds, no push-triggered betas - releases
+# are cut on demand from the Actions tab. See task #26 for the design brief.
+on:
+  workflow_dispatch:
+    inputs:
+      version_override:
+        description: 'Version to tag/publish (e.g. "1.1.0"). Leave blank to add one to the last number of the highest X.Y.Z tag (1.0.0 if there is none).'
+        required: false
+        default: ''
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Decide whether to build. Skip runs where the only diff since the last
+  # release tag touches docs / READMEs / .gitignore. Embedded assets that the
+  # exe actually ships with (like code/res/**) are NOT in the skip set because
+  # changing those changes the binary.
+  # ---------------------------------------------------------------------------
+  check-changes:
+    name: Check for code changes since last release
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.check.outputs.should_run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Decide whether to build
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Newest X.Y.Z release tag
+          LAST_TAG=$(git tag --list \
+            | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sort -V \
+            | tail -n 1 || true)
+
+          echo "Last release tag: ${LAST_TAG:-<none>}"
+
+          if [ -z "${LAST_TAG:-}" ]; then
+            echo "No prior release - building."
+            echo "should_run=true" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+
+          LAST_COMMIT=$(git rev-list -n 1 "$LAST_TAG")
+          CHANGES=$(git diff --name-only "$LAST_COMMIT" HEAD \
+            | grep -vE '(\.md$|^\.gitignore$|^docs/)' || true)
+
+          if [ -z "$CHANGES" ]; then
+            echo "Only docs/gitignore changed since $LAST_TAG; skipping build."
+            echo "should_run=false" >> $GITHUB_OUTPUT
+          else
+            echo "Relevant changes detected; running build."
+            echo "should_run=true" >> $GITHUB_OUTPUT
+          fi
+
+  # ---------------------------------------------------------------------------
+  # Compute the next X.Y.Z version. Honors the workflow_dispatch input if set,
+  # otherwise auto-increments the last number of the highest X.Y.Z tag.
+  # ---------------------------------------------------------------------------
+  compute-version:
+    name: Compute release version
+    needs: check-changes
+    if: needs.check-changes.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          OVERRIDE='${{ github.event.inputs.version_override }}'
+          if [ -n "$OVERRIDE" ]; then
+            VERSION="$OVERRIDE"
+            echo "Using workflow_dispatch override: $VERSION"
+          else
+            # Take the highest X.Y.Z tag and add one to its last number. When
+            # there is no such tag yet the first published release is 1.0.0.
+            HIGHEST=$(git tag --list \
+              | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sort -V \
+              | tail -n 1 || true)
+            if [ -z "$HIGHEST" ]; then
+              VERSION="1.0.0"
+            else
+              IFS=. read -r MA MI PA <<< "$HIGHEST"
+              VERSION="$MA.$MI.$((PA + 1))"
+            fi
+            echo "Auto-incremented version: $VERSION"
+          fi
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+  # ---------------------------------------------------------------------------
+  # Windows Release build. Single x86 matrix entry - Mini-Studio is a 32-bit MFC
+  # application and the 64-bit port is deferred (see conversation in issue
+  # TBD / task notes).
+  # ---------------------------------------------------------------------------
+  windows:
+    name: Windows Release
+    needs: [check-changes, compute-version]
+    if: needs.check-changes.outputs.should_run == 'true'
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Configure CMake
+        shell: bash
+        run: |
+          cmake -S . -B build -A Win32 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DMODVIEW_VERSION_STRING="${{ needs.compute-version.outputs.version }}"
+
+      - name: Build
+        shell: bash
+        run: cmake --build build --config Release -j $NUMBER_OF_PROCESSORS --target ModView
+
+      - name: Stage release artifacts
+        shell: bash
+        run: |
+          mkdir -p dist
+          # CMakeLists sets CMAKE_RUNTIME_OUTPUT_DIRECTORY to <src>/Build, so
+          # the exe lands at the repo root's Build/ regardless of where we
+          # configure. Copy the README alongside so release-goers have the
+          # intro text, plus LICENSE + NOTICE for GPLv2 compliance - every
+          # distributed binary needs the license text next to it.
+          cp Build/ModViewMiniStudio.exe dist/
+          cp README.md dist/ 2>/dev/null || true
+          cp LICENSE dist/ 2>/dev/null || true
+          cp NOTICE.md dist/ 2>/dev/null || true
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ModViewMiniStudio-windows-x86
+          path: dist
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # Tag + publish GitHub Release with the built ModViewMiniStudio.exe.
+  # ---------------------------------------------------------------------------
+  publish:
+    name: Publish release
+    needs: [check-changes, compute-version, windows]
+    if: needs.check-changes.outputs.should_run == 'true'
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ModViewMiniStudio-windows-x86
+          path: artifact
+
+      - name: Create zip
+        shell: bash
+        run: |
+          cd artifact
+          zip -r "../ModViewMiniStudio-${{ needs.compute-version.outputs.version }}-windows-x86.zip" .
+
+      - name: Setup git authentication
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Create and push version tag
+        id: tag
+        run: |
+          TAG="${{ needs.compute-version.outputs.version }}"
+          git tag "$TAG"
+          git push origin "$TAG"
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+
+      # Pull the hand-written notes for this version out of CHANGELOG.md so the
+      # release leads with something readable. generate_release_notes stays on
+      # below: GitHub's create-release API pre-pends a supplied body to the
+      # notes it generates, so the result is our section followed by the usual
+      # auto-generated commit list.
+      - name: Extract release notes from CHANGELOG.md
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ needs.compute-version.outputs.version }}"
+
+          # Everything under "## [X.Y]" up to the next version heading. The
+          # heading itself is dropped - the release is already titled "ModView
+          # Mini-Studio X.Y.Z" - which also keeps a still-unreleased "— unreleased" marker out
+          # of the published notes. Matched by literal prefix rather than regex
+          # so the brackets need no escaping.
+          awk -v ver="## [$VERSION]" '
+            index($0, ver) == 1 { inside = 1; next }
+            inside && /^## / { exit }
+            inside { print }
+          ' CHANGELOG.md > section.md
+
+          # Trim leading then trailing blank lines.
+          awk 'NF { seen = 1 } seen { print }' section.md \
+            | tac | awk 'NF { seen = 1 } seen { print }' | tac > RELEASE_NOTES.md
+
+          if [ ! -s RELEASE_NOTES.md ]; then
+            echo "No CHANGELOG.md section for $VERSION - leaving the body to the generated notes."
+            printf 'See [CHANGELOG.md](https://github.com/%s/blob/%s/CHANGELOG.md).\n' \
+              "$GITHUB_REPOSITORY" "$VERSION" > RELEASE_NOTES.md
+          fi
+
+          echo "--- release body ---"
+          cat RELEASE_NOTES.md
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: ModView Mini-Studio ${{ steps.tag.outputs.tag }}
+          prerelease: false
+          generate_release_notes: true
+          body_path: RELEASE_NOTES.md
+          files: ModViewMiniStudio-${{ needs.compute-version.outputs.version }}-windows-x86.zip

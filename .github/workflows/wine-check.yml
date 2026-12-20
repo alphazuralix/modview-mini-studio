@@ -1,0 +1,92 @@
+name: linux-wine-check
+
+# Builds the Windows exe, then starts it under Wine on Linux to make sure it still opens there (no game files are
+# used: the check is that the program starts and its main window appears). A screenshot is kept as an artifact.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'code/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/wine-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (Windows)
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Configure and build
+        shell: bash
+        run: |
+          cmake -S . -B build -A Win32 -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release -j $NUMBER_OF_PROCESSORS --target ModView
+
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: exe
+          path: Build/ModViewMiniStudio.exe
+          if-no-files-found: error
+
+  wine:
+    name: Start under Wine (Linux)
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download exe
+        uses: actions/download-artifact@v4
+        with:
+          name: exe
+          path: app
+
+      - name: Install Wine (32-bit) and a virtual screen
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends wine wine32:i386 wine64 xvfb xdotool imagemagick libgl1-mesa-dri:i386 libgl1:i386
+          wine --version
+
+      - name: Start ModView Mini-Studio
+        env:
+          WINEDEBUG: -all
+          WINEDLLOVERRIDES: "mscoree,mshtml="
+        run: |
+          wineboot -i >/dev/null 2>&1 || true
+          wineserver -w || true
+          cat > smoke.sh <<'EOF'
+          set -u
+          cd app
+          wine ModViewMiniStudio.exe > ../wine.log 2>&1 &
+          found=0
+          for i in $(seq 1 60); do
+            if xdotool search --name "ModView Mini-Studio" >/dev/null 2>&1; then found=1; break; fi
+            sleep 2
+          done
+          sleep 8
+          echo "--- windows on screen:"
+          for w in $(xdotool search --onlyvisible --name '.' 2>/dev/null); do xdotool getwindowname "$w" 2>/dev/null; done
+          import -window root ../wine-screenshot.png || true
+          wineserver -k || true
+          if [ "$found" = 1 ]; then echo "OK: the main window opened under Wine"; else echo "FAILED: no main window"; exit 1; fi
+          EOF
+          xvfb-run -a -s "-screen 0 1280x1024x24" bash smoke.sh
+
+      - name: Keep screenshot and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wine-check
+          path: |
+            wine-screenshot.png
+            wine.log
+          if-no-files-found: ignore
