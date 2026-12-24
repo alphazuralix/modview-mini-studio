@@ -32,6 +32,11 @@ std::vector<std::string>	g_Pk3Files;
 std::vector<long>			g_Pk3Sizes;				// file size of each, to reject damaged entries before reading them
 std::vector<std::string>	g_Extras;				// pk3s mounted on top with Pk3_MountSingle, kept across a rescan
 Pk3Map_t					g_Entries;
+// files that exist only in memory (previews): they win over everything in the pk3s. tag = who put them there
+struct Overlay_t { std::string tag, name, data; };
+std::map<std::string, Overlay_t>	g_Overlay;		// key = lowercase local path
+const char OVERLAY_NAME[] = "(preview)";
+
 std::string					g_strMountedGamedir;	// lowercase, forward slashes, trailing slash
 
 std::string Normalize( const char *ps )
@@ -169,7 +174,61 @@ int IndexOnePk3( const char *psPk3Path )
 	return iIndexed;
 }
 
+// the overlay's files as entries of a pk3 that isn't there, so every lookup and listing finds them
+void ApplyOverlay( void )
+{
+	if ( g_Overlay.empty() ) return;
+	int iPk3 = -1;
+	for ( size_t i = 0; i < g_Pk3Files.size(); i++ ) if ( g_Pk3Files[i] == OVERLAY_NAME ) iPk3 = (int)i;
+	if ( iPk3 < 0 ) { iPk3 = (int)g_Pk3Files.size(); g_Pk3Files.push_back( OVERLAY_NAME ); g_Pk3Sizes.push_back( 0 ); }
+	for ( std::map<std::string, Overlay_t>::const_iterator it = g_Overlay.begin(); it != g_Overlay.end(); ++it )
+	{
+		Pk3Entry_t e;
+		e.iPk3 = iPk3; e.uLocalHdrOfs = 0; e.uCompSize = e.uSize = (unsigned)it->second.data.size(); e.usMethod = 0;
+		e.strName = it->second.name;
+		g_Entries[ it->first ] = e;
+	}
+}
+
 }	// anonymous namespace
+
+extern void RE_ModelBinCache_DeleteAll( void );		// r_model.cpp keeps the model files it read, by name
+
+static bool IsModelFile( const std::string &strName )
+{
+	std::string s = Normalize( strName.c_str() );
+	return s.size() > 4 && ( s.compare( s.size() - 4, 4, ".glm" ) == 0 || s.compare( s.size() - 4, 4, ".gla" ) == 0 );
+}
+
+void Pk3_SetOverlay( const char *psTag, const std::vector< std::pair<std::string,std::string> > &files )
+{
+	bool bModels = false;
+	for ( size_t i = 0; i < files.size(); i++ ) bModels |= IsModelFile( files[i].first );
+	for ( std::map<std::string, Overlay_t>::iterator it = g_Overlay.begin(); it != g_Overlay.end(); ++it ) if ( it->second.tag == psTag ) bModels |= IsModelFile( it->first );
+	if ( bModels ) RE_ModelBinCache_DeleteAll();
+	bool bGone = false;
+	for ( std::map<std::string, Overlay_t>::iterator it = g_Overlay.begin(); it != g_Overlay.end(); )
+	{
+		if ( it->second.tag != psTag ) { ++it; continue; }
+		bool bStays = false;
+		for ( size_t i = 0; i < files.size() && !bStays; i++ ) bStays = Normalize( files[i].first.c_str() ) == it->first;
+		if ( !bStays ) bGone = true;
+		it = g_Overlay.erase( it );
+	}
+	for ( size_t i = 0; i < files.size(); i++ )
+	{
+		Overlay_t &o = g_Overlay[ Normalize( files[i].first.c_str() ) ];
+		o.tag = psTag; o.name = files[i].first; o.data = files[i].second;
+	}
+	if ( bGone ) Pk3_Rescan();		// what the preview was hiding shows again
+	else ApplyOverlay();
+}
+
+bool Pk3_InOverlay( const char *psPath )
+{
+	std::string key;
+	return ToLocalKey( psPath, key ) && g_Overlay.count( key ) != 0;
+}
 
 
 void Pk3_Unmount( void )
@@ -209,6 +268,7 @@ void Pk3_Mount( const char *psGamedir )
 	{
 		IndexOnePk3( ( strDir + names[i] ).c_str() );
 	}
+	ApplyOverlay();
 }
 
 int Pk3_MountSingle( const char *psGamedir, const char *psPk3Path )
@@ -221,11 +281,13 @@ int Pk3_MountSingle( const char *psGamedir, const char *psPk3Path )
 	}
 	int n = IndexOnePk3( psPk3Path );
 	if ( n >= 0 ) g_Extras.push_back( psPk3Path );
+	ApplyOverlay();
 	return n;
 }
 
 void Pk3_Rescan( void )
 {
+	RE_ModelBinCache_DeleteAll();		// a new pk3 may hold another version of a model that was open
 	if ( g_strMountedGamedir.empty() ) return;
 	std::string dir = g_strMountedGamedir;
 	std::vector<std::string> extras = g_Extras;
@@ -235,6 +297,7 @@ void Pk3_Rescan( void )
 	{
 		if ( IndexOnePk3( extras[i].c_str() ) >= 0 ) g_Extras.push_back( extras[i] );
 	}
+	ApplyOverlay();
 }
 
 // a mounted pk3 was moved or replaced by another file: read from the new one from now on
@@ -338,6 +401,16 @@ int Pk3_Read( const char *psPath, void **bufferptr )
 	Pk3Map_t::const_iterator it = g_Entries.find( key );
 	if ( it == g_Entries.end() ) return -1;
 	const Pk3Entry_t &e = it->second;
+	std::map<std::string, Overlay_t>::const_iterator ov = g_Overlay.find( key );
+	if ( ov != g_Overlay.end() )
+	{
+		const std::string &d = ov->second.data;
+		char *p = (char *)malloc( d.size() + 1 );
+		if ( !p ) return -1;
+		memcpy( p, d.data(), d.size() ); p[d.size()] = 0;
+		*bufferptr = p;
+		return (int)d.size();
+	}
 	if ( (unsigned long long)e.uLocalHdrOfs + e.uCompSize > (unsigned long long)g_Pk3Sizes[e.iPk3] ) return -1;	// damaged entry
 
 	FILE *f = fopen( g_Pk3Files[e.iPk3].c_str(), "rb" );

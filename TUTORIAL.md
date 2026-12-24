@@ -19,8 +19,10 @@ Everything here was done in Mini-Studio 2.1, and the screenshots are from that v
 8. [Shader tools: check and tidy, copy, fixes](#8-shader-tools-check-and-tidy-copy-fixes)
 9. [Frankenlab: mixing skins](#9-frankenlab-mixing-skins)
 10. [Merge pk3s](#10-merge-pk3s)
-11. [Settings, auto-save and updates](#11-settings-auto-save-and-updates)
-12. [When something goes wrong](#12-when-something-goes-wrong)
+11. [Wing Clipper: flapping wings](#11-wing-clipper-flapping-wings)
+12. [The animation editor](#12-the-animation-editor)
+13. [Settings, auto-save and updates](#13-settings-auto-save-and-updates)
+14. [When something goes wrong](#14-when-something-goes-wrong)
 
 ---
 
@@ -36,7 +38,7 @@ Everything here was done in Mini-Studio 2.1, and the screenshots are from that v
 Other ways to open a model:
 
 - **Drag a `.pk3`** onto `ModViewMiniStudio.exe`, or onto the open window. A pk3 with a single model (or one you opened a model from before) opens straight away; otherwise you get the list.
-- **Right-click a `.pk3` in Windows Explorer > Open in ModView Mini-Studio**, once you've added that entry in **File > Settings > Extra** (see [section 11](#11-settings-auto-save-and-updates)).
+- **Right-click a `.pk3` in Windows Explorer > Open in ModView Mini-Studio**, once you've added that entry in **File > Settings > Extra** (see [section 13](#13-settings-auto-save-and-updates)).
 - **File > Recent files** opens a pk3 you used before straight away.
 - **File > Open** still opens a loose `model.glm` from disk.
 
@@ -156,7 +158,7 @@ Layers work like a photo editor's adjustment layers: they change the textures *a
 
 **Pick mode.** Tick **Pick mode: click the model to select** (or **Pick** on the toolbar, or **Studio > Pick mode**), choose **Surface**, **Color** or **Both**, and left-click the model. The status line under it says what you clicked. Right-drag still zooms while pick mode is on.
 
-**Unsaved layers** are protected: closing Mini-Studio asks first, and an auto-save keeps them if it crashes (see [section 11](#11-settings-auto-save-and-updates)).
+**Unsaved layers** are protected: closing Mini-Studio asks first, and an auto-save keeps them if it crashes (see [section 13](#13-settings-auto-save-and-updates)).
 
 ## 5. Exporting: every way to save a recolor
 
@@ -202,7 +204,7 @@ Names the game uses by itself (`default`, `red`, `blue`) are refused, so your or
 - **Sort in model order**
 - **Drop lines whose texture is missing** (off by default)
 
-The status line says how many of each were done. A single word on a skin's first line is treated as a name tag, which some skins carry for model browsers. It is kept, and saved as `name,*off` so the game doesn't misread the rest of the file (see [section 12](#12-when-something-goes-wrong)).
+The status line says how many of each were done. A single word on a skin's first line is treated as a name tag, which some skins carry for model browsers. It is kept, and saved as `name,*off` so the game doesn't misread the rest of the file (see [section 14](#14-when-something-goes-wrong)).
 
 **Multiplayer character menu**
 - **Check why it may not show...** lists what would keep the model out of the menu: no `model_default.skin`, skins without a menu picture, a folder name with a space, a missing `sounds.cfg`, missing textures, a name tag in the bare form. It offers to fix what it can, with menu pictures taken in each skin's own look.
@@ -336,7 +338,31 @@ What happens to clashes:
 
 ---
 
-## 11. Settings, auto-save and updates
+## 11. Wing Clipper: flapping wings
+
+You need a wing model of your own with its texture: one wing or a pair, as `.obj`, `.glm` or `.md3`.
+
+1. Open the character, then **Studio > Wing Clipper**.
+2. **Open a file...** and pick the wings. If the file holds one wing, tick **The file has one wing: make the other**.
+3. If they lie flat or face the wrong way, use **Lying down?**, **Swap front and back** or **Turn by 90 degrees**.
+4. No texture? Select the part and press **Texture...**. For feathers with holes choose the look **Feathers (cut out)**.
+5. Move the sliders until they sit against the back, then tick **Run (to watch it)** and set the beat.
+6. Type a name and press **Save as a new character...**. In the game it is a model of its own: `model <name>`.
+
+## 12. The animation editor
+
+Example: lean a character forward while running.
+
+1. Open the character, then **Studio > Animation editor**.
+2. **Pick another...** and choose `BOTH_RUN1`. With a saber in hand the game uses other ones, for example `BOTH_RUN_DUAL` for two sabers.
+3. Choose the body part **Chest** and move **Bend forward / back**. One key changes the whole animation.
+4. For a movement, go to another frame and set a second key there. The poses between are blended.
+5. **Play** it, and tick **Show the original for comparison**.
+6. **Save work...** keeps the keys for later. **Put it in the game...** writes the pk3.
+
+---
+
+## 13. Settings, auto-save and updates
 
 **File > Settings...** has three tabs:
 
@@ -348,7 +374,7 @@ What happens to clashes:
 
 **Updates.** **Help > Check for updates** looks for a newer release on GitHub. If one is found, it can download it and replace the program for you; under Wine it opens the release page instead, for a manual download.
 
-## 12. When something goes wrong
+## 14. When something goes wrong
 
 | What you see | Why, and what to do |
 |---|---|

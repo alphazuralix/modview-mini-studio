@@ -993,6 +993,8 @@ bool RecolorUI_HandleCommand(UINT nID)
 			return true;
 		}
 		case ID_FRANKENLAB:		{ extern void Frankenlab_Show(CWnd *); Frankenlab_Show(AfxGetMainWnd()); return true; }
+		case ID_WINGCLIP:		{ extern void WingClip_Show(CWnd *); WingClip_Show(AfxGetMainWnd()); return true; }
+		case ID_ANIMEDIT:		{ extern void AnimEdit_Show(CWnd *); AnimEdit_Show(AfxGetMainWnd()); return true; }
 		case ID_PK3_OPEN:		Pk3Browser_Open(AfxGetMainWnd()); return true;
 		case ID_SETTINGS:		Settings_Open(AfxGetMainWnd()); return true;
 	}
@@ -1035,6 +1037,8 @@ void RecolorUI_InstallMenu(CWnd *pMainFrame)
 	st.AppendMenu(MF_SEPARATOR);
 	st.AppendMenu(MF_STRING, ID_SK_EDITOR, "S&kin editor / optimizer...");
 	st.AppendMenu(MF_STRING, ID_FRANKENLAB, "&Frankenlab (mix skins)...");
+	st.AppendMenu(MF_STRING, ID_WINGCLIP, "&Wing Clipper (put wings on the model)...");
+	st.AppendMenu(MF_STRING, ID_ANIMEDIT, "&Animation editor...");
 	st.AppendMenu(MF_SEPARATOR);
 	st.AppendMenu(MF_STRING, ID_SH_EDITOR, "S&hader maker / editor...");
 	st.AppendMenu(MF_STRING, ID_SH_CHECK, "&Check and tidy the shaders of a pk3...");

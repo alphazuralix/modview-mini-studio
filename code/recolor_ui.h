@@ -20,6 +20,8 @@
 #define ID_SH_CHECK			40123
 #define ID_SH_COPY			40124
 #define ID_FRANKENLAB		40125
+#define ID_WINGCLIP			40141
+#define ID_ANIMEDIT			40142
 #define ID_STUDIO_DOCK		40126
 #define ID_STUDIO_BAR		40127
 #define ID_SH_FIXES			40128
@@ -30,7 +32,7 @@
 #define ID_LY_TOP			40134
 #define ID_LY_BOTTOM		40135
 #define ID_LY_RESET			40136
-#define ID_RC_LAST			40140
+#define ID_RC_LAST			40142
 
 // adds the Recolor menu and the "Open from pk3" item. Call once the main frame has its menu.
 void RecolorUI_InstallMenu(CWnd *pMainFrame);

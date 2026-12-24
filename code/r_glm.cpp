@@ -1268,6 +1268,7 @@ static int G2_GetBonePoolIndex(	const mdxaHeader_t *pMDXAHeader, int iFrame, int
 	mdxaCompQuatBone_t *pCompBonePool = (mdxaCompQuatBone_t *) ((byte *)pMDXAHeader + pMDXAHeader->ofsCompBonePool);
 	int index = G2_GetBonePoolIndex( pMDXAHeader, iFrame, iBoneIndex );
 	MC_UnCompressQuat(mat, pCompBonePool[ index ].Comp);
+	{ extern void AnimEdit_Bone(const void *, int, int, float [3][4]); AnimEdit_Bone(pMDXAHeader, iBoneIndex, iFrame, mat); }	// the animation editor's changes
 }
 
 

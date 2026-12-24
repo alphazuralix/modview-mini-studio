@@ -371,6 +371,10 @@ static std::string FxLightningTGA(void)
 	return MakeTGA(px, S, S);
 }
 
+std::string RecolorFx_RimTGA(void) { return FxRimTGA(); }
+std::string RecolorFx_LightningTGA(void) { return FxLightningTGA(); }
+std::string RecolorFx_FireTGA(const unsigned char *c1, const unsigned char *c2) { return FxFireTGA(c1, c2); }
+
 // adds stages to the end of a shader block, as many as fit in the game's 8 per shader, in the order given
 static std::string FxAddStages(std::string block, const std::vector<std::string> &stages)
 {

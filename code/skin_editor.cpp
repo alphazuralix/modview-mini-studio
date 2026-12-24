@@ -967,7 +967,12 @@ bool CSkinEd::SaveFiles(const FileBundle_t &extra, const std::string &fileName, 
 		for (size_t i = 0; i < m_rows.size() && !uses; i++)
 			for (size_t k = 0; k < shNames.size(); k++)
 				if (Low(NoExt(m_rows[i].tex)) == Low(shNames[k])) { uses = true; break; }
-		if (uses) files.push_back(std::make_pair("shaders/" + shName, shText));
+		if (uses)
+		{
+			extern void ShaderEditor_AddPictures(const std::string &text, FileBundle_t &files);
+			files.push_back(std::make_pair("shaders/" + shName, shText));
+			ShaderEditor_AddPictures(shText, files);		// the pictures shaders made from words need
+		}
 	}
 
 	std::string report;

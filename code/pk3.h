@@ -53,6 +53,12 @@ std::string Pk3_SourceOf( const char *psPath );		// file name of the pk3 a file 
 int  Pk3_FilesIn( const char *psPk3Path, std::vector<std::string> &out );	// every file inside one pk3 (-1 if unreadable), mounted or not
 int  Pk3_ExtractAll( const char *psPk3Path, std::vector< std::pair<std::string,std::string> > &out );	// every file of one pk3 with its contents; -1 if unreadable
 std::string Pk3_SourcePathOf( const char *psPath );	// full path of the pk3 a file is read from ("" if none)
+
+// Files that exist only in memory, for previews: from now on they are found and read like files of a pk3, and win over the
+// real ones there (a loose file on disk still wins). Replaces everything put in under the same tag before; no files = take
+// them out.
+void Pk3_SetOverlay( const char *psTag, const std::vector< std::pair<std::string,std::string> > &files );
+bool Pk3_InOverlay( const char *psPath );
 int  Pk3_NumEntries( void );		// total files indexed
 
 #endif	// #ifndef PK3_H

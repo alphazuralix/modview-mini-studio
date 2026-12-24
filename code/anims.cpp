@@ -10,6 +10,28 @@
 #include "sequence.h"
 //
 #include "anims.h"
+#include "generic_stuff.h"
+
+// a text file of the game for reading line by line, wherever it is: loose, in the skeleton copy or inside a pk3 (then it is
+// read from a temporary file that goes away when it is closed)
+static FILE *OpenGameText(LPCSTR psFilename)
+{
+	std::string strName = psFilename;	// (callers pass va()'s buffer, which the calls below reuse)
+	FILE *f = fopen(strName.c_str(), "rt");
+	if (f || !FileExists(strName.c_str())) return f;
+	void *pvData = NULL;
+	int iLen = LoadFile(strName.c_str(), &pvData, false);
+	if (!pvData || iLen < 0) return NULL;
+	char sDir[MAX_PATH], sTemp[MAX_PATH];
+	if (GetTempPathA(sizeof(sDir), sDir) && GetTempFileNameA(sDir, "mvs", 0, sTemp) && (f = fopen(sTemp, "w+bTD")) != NULL)
+	{
+		// line ends as fgets wants them
+		for (int i = 0; i < iLen; i++) if (((char *)pvData)[i] != '\r') fputc(((char *)pvData)[i], f);
+		rewind(f);
+	}
+	free(pvData);
+	return f;
+}
 
 
 
@@ -17,7 +39,7 @@ bool Anims_ReadFile_FRAMES(ModelContainer_t *pContainer, LPCSTR psLocalFilename_
 {
 	LPCSTR psFilename = va("%s%s.frames",gamedir,Filename_WithoutExt(psLocalFilename_GLA));
 
-	FILE *fHandle = fopen(psFilename,"rt");
+	FILE *fHandle = OpenGameText(psFilename);
 
 	if (fHandle)
 	{
@@ -406,7 +428,7 @@ bool Anims_ReadFile_ANIMATION_CFG(ModelContainer_t *pContainer, LPCSTR psLocalFi
 {
 	LPCSTR psFilename = va("%s%s/animation.cfg",gamedir,Filename_PathOnly(psLocalFilename_GLA));
 
-	FILE *fHandle = fopen(psFilename,"rt");
+	FILE *fHandle = OpenGameText(psFilename);
 
 	if (fHandle)
 	{
@@ -453,7 +475,7 @@ bool Anims_ReadFile_ANIMEVENTS_CFG(ModelContainer_t *pContainer, LPCSTR psLocalF
 {
 	LPCSTR psFilename = va("%s%s/animevents.cfg",gamedir,Filename_PathOnly(psLocalFilename_GLA));
 
-	FILE *fHandle = fopen(psFilename,"rt");
+	FILE *fHandle = OpenGameText(psFilename);
 	if (!fHandle) return false;
 
 	char sLine[2048];

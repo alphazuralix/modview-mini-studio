@@ -10,6 +10,7 @@
 #include "textures.h"
 #include "shader.h"
 #include "skins.h"
+#include "pk3.h"
 #include <stdio.h>
 
 
@@ -68,6 +69,7 @@ void SceneState_Save()
 
 	LPCSTR psModelPath = Model_GetFullPrimaryFilename();
 	if (!psModelPath || !psModelPath[0]) return;
+	if (Pk3_InOverlay(psModelPath)) return;		// a preview that exists only in memory (Wing Clipper)
 
 	CString strSceneFile = GetSceneFilePath();
 	CString strModelKey = JsonEscape(psModelPath);

@@ -6,7 +6,8 @@ A model viewer and skin workshop for **Star Wars Jedi Knight II: Jedi Outcast** 
 
 1. **It reads straight out of `.pk3` files.** No more unpacking assets0-3.pk3 (or any skin/model pack) before you can look at something.
 2. **It can recolor models.** Pick a part of a model, change its colors with Photoshop-style layers, watch it change live, and export the result as a ready-to-use skin pack. The model itself is never touched, only its textures.
-3. **It has a skin editor and a shader maker.** Edit a `.skin` file as a table with a live preview, tidy and repair it, make a new entry for the multiplayer character menu, and build a `.shader` from a form. The model itself is still never edited.
+3. **It has a skin editor and a shader maker.** Edit a `.skin` file as a table with a live preview, tidy and repair it, make a new entry for the multiplayer character menu, and build a `.shader` from a form or from plain words.
+4. **It can add flapping wings and change animations.** Both are saved as separate files; the original model is never edited.
 
 ModView itself grew out of Raven Software's original tool (Ste Cork, with Mike Crowns), released under the GPL in the 2013 source drop. What came from ModView 3 is listed in [What ModView 3 already did](#what-modview-3-already-did). Mini-Studio is a separate project, not a GitHub fork, and numbers its own versions from 1.0.0.
 
@@ -113,6 +114,7 @@ Limits: comments in a `.skin` file are not kept when saving, and the editor can'
 ### Shader maker / editor
 Open it from **Studio > Shader maker / editor...** (or **Shader editor** on the toolbar).
 
+- **In words.** Write what you want, for example `blue glow around the body, slow pulse` or `green fire, soft`, and press **Turn into a shader**. **Words I know...** lists the effects, colours, strengths and speeds. The status line says what was understood. It works from that word list, so anything outside it still has to be written by hand.
 - **The form.** Shader name, base texture, then tick what you want: show both sides, cut-out transparency, smooth see-through, a specular map, a chrome/shiny reflection, and a glow map (optionally pulsing or scrolling). **Build the text from the form** writes the matching `.shader` text. It uses the same layout the game's own player shaders use.
 - **The text box.** The generated text is just text: change anything by hand. **Load existing shader...** opens a shader from your files to edit it. If the box already holds shaders, building or loading asks whether to **add** the new one after them or replace everything, so one box can hold several shaders.
 - **Try it on the model.** Pick a shader in the **Shader to apply** drop-down (it lists every shader in the text box), tick the surfaces that should use it, and press the button: the shader is used on those surfaces immediately, without saving. For **different shaders on different parts of the body**, pick the next shader, tick other surfaces and press the button again; surfaces you did earlier keep theirs. Change the text and press it again to update.
@@ -151,8 +153,27 @@ You get a summary of what will be renamed before anything is written. Afterwards
 2. **Single surfaces**: select surfaces and take them from any skin, hide them, or show them again.
 3. **Save as a new skin**: `model_<name>.skin` with its menu picture. Images and shaders the skin takes from **other** mods are copied in, so it doesn't need them installed.
 
+### Wing Clipper
+**Studio > Wing Clipper** (or **Wing Clipper** on the toolbar) puts wings on the character on screen and makes them flap. You bring the wings: a `.obj` (any 3D program can export one), `.glm` or `.md3` file with its textures.
+
+- **Open a file...** or **From a pk3...**, then set each part's **Texture...** and look (feathers cut out, see-through, glowing).
+- **The file has one wing** makes the other one. **Lying down?**, **Swap front and back** and **Turn by 90 degrees** put wings right that come in the wrong way round.
+- Sliders for size, height, distance to the back, the gap between them, lean and fold; and for the beat: speed, up and down, forward and back, soft tips. **Run** plays the run animation so you can watch it.
+- **Save as a new character...** writes a new pk3. The original character is not changed.
+
+Good to know: the beat is part of the character's own copy of the skeleton, so it plays while running, walking and fighting. Standing poses are only two frames long, so there the wings just ripple. Other players see the wings only if they have the pk3 too. Only use wing models you are allowed to use.
+
+### Animation editor
+**Studio > Animation editor** (or **Animations** on the toolbar) changes how one character moves. This is a first version.
+
+- **Pick another...** chooses the animation. Go to a frame, choose a body part and move a slider: that sets a **key**. Between keys the movement is blended; one key alone changes the whole animation.
+- **Play** and **Show the original for comparison** let you judge it. **Save work...** keeps the keys in a `.msanim` file for later.
+- **Put it in the game...** writes the character with its own copy of the skeleton into a pk3. Only that character moves differently.
+
+Limits: it changes the poses of existing animations, it can't add new ones or change their length. The timing of hits and jumps is decided by the game. Some animations share frames; the window says which ones change together.
+
 ## The Studio pane and toolbar
-The tools (layers, texture view, skin editor, shader editor, Frankenlab) open as **tabs in the Studio pane** on the right of the main window. Drag the bar on its left edge to make it wider or narrower. **Pop out** turns the current tool into a window of its own (for a second screen, say), **Close** closes it. **Studio > Open the tools in the Studio pane** switches this off if you prefer separate windows. A line at the bottom of the pane says what to do next in the current tool.
+The tools (layers, texture view, skin editor, shader editor, Frankenlab, Wing Clipper, animation editor) open as **tabs in the Studio pane** on the right of the main window. Drag the bar on its left edge to make it wider or narrower. **Pop out** turns the current tool into a window of its own (for a second screen, say), **Close** closes it. **Studio > Open the tools in the Studio pane** switches this off if you prefer separate windows. A line at the bottom of the pane says what to do next in the current tool.
 
 The **Studio toolbar** has a labelled button (with a tooltip) for every tool. Drag it by its grip to any edge, or hide it with **Studio > Studio toolbar**.
 

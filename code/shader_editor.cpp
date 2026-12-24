@@ -22,11 +22,18 @@
 #include "ui_layout.h"
 #include "studio.h"
 #include "shader_tools.h"
+#include "plainshader.h"
 #include <string>
 #include <vector>
 #include <set>
 #include <algorithm>
 
+namespace {
+
+}
+std::string RecolorFx_RimTGA(void);			// recolor_export.cpp: the pictures the effects are made of
+std::string RecolorFx_LightningTGA(void);
+std::string RecolorFx_FireTGA(const unsigned char *c1, const unsigned char *c2);
 namespace {
 
 std::string Low(const std::string &s) { std::string o = s; for (size_t i = 0; i < o.size(); i++) o[i] = (char)tolower((unsigned char)o[i]); return o; }
@@ -78,7 +85,7 @@ enum {
 	IDC_NAME = 6001, IDC_BASE, IDC_BASEBROWSE, IDC_LOAD, IDC_BOTH, IDC_CUT, IDC_SMOOTH, IDC_SPEC, IDC_SPECTEX, IDC_SPECBR,
 	IDC_CHROME, IDC_CHROMETEX, IDC_GLOW, IDC_GLOWTEX, IDC_GLOWBR, IDC_PULSE, IDC_SCROLL, IDC_SCX, IDC_SCY, IDC_BUILD,
 	IDC_TEXT, IDC_SURFS, IDC_PREVIEW, IDC_SAVE, IDC_CLOSE, IDC_STATUS, IDC_TIDY,
-	IDC_L1, IDC_L2, IDC_L3, IDC_L4, IDC_L5, IDC_L6, IDC_L7, IDC_USE
+	IDC_L1, IDC_L2, IDC_L3, IDC_L4, IDC_L5, IDC_L6, IDC_L7, IDC_USE, IDC_WORDS, IDC_TRANSLATE, IDC_WORDHELP, IDC_L8
 };
 
 HFONT GuiFont(void) { static HFONT f = NULL; if (!f) f = (HFONT)::GetStockObject(DEFAULT_GUI_FONT); return f; }
@@ -92,14 +99,17 @@ HFONT MonoFont(void)
 class CShaderEd : public CWnd
 {
 public:
-	CEdit		m_name, m_base, m_specTex, m_chromeTex, m_glowTex, m_scx, m_scy, m_text;
-	CButton		m_baseBr, m_load, m_both, m_cut, m_smooth, m_spec, m_specBr, m_chrome, m_glow, m_glowBr, m_pulse, m_scroll, m_build, m_preview, m_save, m_close, m_tidy;
+	CEdit		m_words, m_name, m_base, m_specTex, m_chromeTex, m_glowTex, m_scx, m_scy, m_text;
+	CButton		m_translate, m_wordHelp, m_baseBr, m_load, m_both, m_cut, m_smooth, m_spec, m_specBr, m_chrome, m_glow, m_glowBr, m_pulse, m_scroll, m_build, m_preview, m_save, m_close, m_tidy;
 	CListCtrl	m_surfs;
 	CComboBox	m_use;			// which shader of the text the "Try it" button applies
-	CStatic		m_status, m_l1, m_l2, m_l3, m_l4, m_l5, m_l6, m_l7;
+	CStatic		m_status, m_l1, m_l2, m_l3, m_l4, m_l5, m_l6, m_l7, m_l8;
 	bool		m_bPreviewOn;
 	CAutoLayout	m_lay;
 	std::string	m_modelKey;		// the model the surface list was filled for
+	FileBundle_t m_fx;				// pictures the plain-words shaders use (rim light, bolts, fire); saved along when the text names them
+	std::string	m_autoBase;		// the base texture OpenForModel filled in by itself
+	std::string	m_fromWords;		// the text the last translation gave: as long as nobody changed it, the next one takes its place
 	std::string	m_clean;		// the text as last saved (or loaded unchanged), to tell whether there is unsaved work
 	bool IsDirty(void) { std::string t = GetText(); return !Trim(t).empty() && t != m_clean; }
 	bool SaveNow(void);
@@ -147,6 +157,10 @@ public:
 		if (s.find_first_not_of(" \t\r\n") == std::string::npos) { AfxMessageBox("There is no shader text to check yet."); return; }
 		if (ShaderTools_TidyText(this, s)) { m_text.SetWindowText(s.c_str()); RefreshUse(); }
 	}
+	afx_msg void OnTranslate();
+	afx_msg void OnWordHelp() { ::MessageBox(m_hWnd, PlainShader_Help(), "Words I know", MB_OK | MB_ICONINFORMATION); }
+	void AddPictures(const std::string &text, FileBundle_t &files);
+	void TickBase(const std::string &baseIn, int &ticked);
 	afx_msg void OnCloseClick() { OnClose(); }
 	afx_msg void OnTextChange() { RefreshUse(); }
 	afx_msg void OnUseDrop() { RefreshUse(); }
@@ -164,6 +178,8 @@ BEGIN_MESSAGE_MAP(CShaderEd, CWnd)
 	ON_BN_CLICKED(IDC_GLOWBR, OnGlowBrowse)
 	ON_BN_CLICKED(IDC_LOAD, OnLoad)
 	ON_BN_CLICKED(IDC_BUILD, OnBuild)
+	ON_BN_CLICKED(IDC_TRANSLATE, OnTranslate)
+	ON_BN_CLICKED(IDC_WORDHELP, OnWordHelp)
 	ON_BN_CLICKED(IDC_PREVIEW, OnPreview)
 	ON_BN_CLICKED(IDC_SAVE, OnSaveClick)
 	ON_BN_CLICKED(IDC_TIDY, OnTidy)
@@ -177,7 +193,7 @@ CShaderEd *g_pSh = NULL;
 BOOL CShaderEd::CreatePanel(CWnd *pOwner)
 {
 	CString cls = AfxRegisterWndClass(CS_HREDRAW | CS_VREDRAW, ::LoadCursor(NULL, IDC_ARROW), (HBRUSH)(COLOR_BTNFACE + 1));
-	const int W = 560, H = 752;
+	const int W = 560, H = 836;
 	CRect r(90, 50, 90 + W + 16, 50 + H);
 	if (!CreateEx(WS_EX_TOOLWINDOW, cls, "Shader editor", WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_CLIPCHILDREN, r, pOwner, 0))
 		return FALSE;
@@ -193,6 +209,13 @@ BOOL CShaderEd::CreatePanel(CWnd *pOwner)
 	m_baseBr.Create("Browse...", vis | BS_PUSHBUTTON, CRect(336, y, 408, y + 22), this, IDC_BASEBROWSE);
 	m_load.Create("Load existing shader...", vis | BS_PUSHBUTTON, CRect(414, y, W, y + 22), this, IDC_LOAD);
 	y += 30;
+
+	m_l8.Create("Say it in words (for example: blue glow around the body, slow pulse):", vis | SS_LEFT, CRect(8, y, W, y + 16), this, IDC_L8);
+	y += 18;
+	m_words.Create(vis | WS_BORDER | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN, CRect(8, y, 410, y + 56), this, IDC_WORDS);
+	m_translate.Create("Turn into a shader", vis | BS_PUSHBUTTON, CRect(416, y, W, y + 26), this, IDC_TRANSLATE);
+	m_wordHelp.Create("Words I know...", vis | BS_PUSHBUTTON, CRect(416, y + 30, W, y + 56), this, IDC_WORDHELP);
+	y += 66;
 
 	m_both.Create("Show both sides (cull none)", vis | BS_AUTOCHECKBOX, CRect(8, y, 270, y + 20), this, IDC_BOTH);
 	m_cut.Create("Cut out transparent pixels (alphaFunc GE128)", vis | BS_AUTOCHECKBOX, CRect(276, y, W, y + 20), this, IDC_CUT);
@@ -277,8 +300,24 @@ void CShaderEd::OpenForModel(void)
 		std::string folder = Edit_ModelFolder();
 		m_name.SetWindowText((folder + "/" + Edit_ModelName() + "_fx").c_str());
 	}
+	// the texture to start from: what the torso wears (or the first surface that has one)
+	CString b; m_base.GetWindowText(b);
+	const std::vector<RecolorSurface_t> &rs = Recolor_Surfaces();
+	std::string folder = Low(Edit_ModelFolder());
+	if (b.IsEmpty() || (Low((LPCSTR)b) == Low(m_autoBase) && Low((LPCSTR)b).compare(0, folder.size() + 1, folder + "/") != 0))
+	{
+		std::string first, torso;
+		for (size_t i = 0; i < rs.size(); i++)
+		{
+			if (rs[i].textures.empty() || rs[i].textures[0].empty() || rs[i].textures[0][0] == '*') continue;
+			if (first.empty()) first = rs[i].textures[0];
+			if (torso.empty() && Low(rs[i].name).compare(0, 5, "torso") == 0) torso = rs[i].textures[0];
+		}
+		m_autoBase = NoExt(torso.empty() ? first : torso);
+		m_base.SetWindowText(m_autoBase.c_str());
+	}
 	CString t; m_text.GetWindowText(t);
-	if (t.IsEmpty() && !m_bPreviewOn) SetStatus("Fill in the form and press 'Build the text from the form', or load an existing shader to edit it.");
+	if (t.IsEmpty() && !m_bPreviewOn) SetStatus("Write what you want in words, or fill in the form and press 'Build the text from the form', or load an existing shader to edit it.");
 }
 
 void CShaderEd::PickTexture(CEdit &target, const char *title)
@@ -361,10 +400,17 @@ void CShaderEd::OnBuild()
 	if (!PutText(BuildText(), "the new shader built from the form")) return;
 	RefreshUse(Trim((LPCSTR)cn).c_str());
 
-	// tick the surfaces that use that base texture, as a starting point
-	std::string base = Low(NoExt(Slashes(Trim((LPCSTR)cb))));
-	const std::vector<RecolorSurface_t> &rs = Recolor_Surfaces();
 	int ticked = 0;
+	TickBase((LPCSTR)cb, ticked);
+	SetStatus("Text built. " + std::to_string((long long)ticked) + " surface(s) that use this texture are ticked below; press 'Try it on the model'.");
+}
+
+// ticks the surfaces that use a base texture, as a starting point
+void CShaderEd::TickBase(const std::string &baseIn, int &ticked)
+{
+	std::string base = Low(NoExt(Slashes(Trim(baseIn))));
+	const std::vector<RecolorSurface_t> &rs = Recolor_Surfaces();
+	ticked = 0;
 	for (int i = 0; i < m_surfs.GetItemCount(); i++)
 	{
 		bool use = false;
@@ -375,7 +421,51 @@ void CShaderEd::OnBuild()
 		m_surfs.SetCheck(i, use);
 		if (use) ticked++;
 	}
-	SetStatus("Text built. " + std::to_string((long long)ticked) + " surface(s) that use this texture are ticked below; press 'Try it on the model'.");
+}
+
+// "blue glow around the body, pulsing" -> shader text
+void CShaderEd::OnTranslate()
+{
+	CString cw, cn, cb; m_words.GetWindowText(cw); m_name.GetWindowText(cn); m_base.GetWindowText(cb);
+	if (Trim((LPCSTR)cw).empty()) { SetStatus("Write what the shader should look like first, one effect per line or separated by commas. 'Words I know' has examples."); return; }
+	std::string base = NoExt(Slashes(Trim((LPCSTR)cb)));
+	PlainShader_t p = PlainShader_Translate((LPCSTR)cw, Slashes(Trim((LPCSTR)cn)), base, Edit_ModelFolder());
+	std::string say;
+	for (size_t i = 0; i < p.notes.size(); i++) say += (say.empty() ? "" : " ") + p.notes[i];
+	if (p.text.empty()) { SetStatus(say.empty() ? "Nothing in there was understood." : say); return; }
+
+	std::string t; for (size_t i = 0; i < p.text.size(); i++) { if (p.text[i] == '\n' && (i == 0 || p.text[i - 1] != '\r')) t += '\r'; t += p.text[i]; }		// line ends an edit box understands
+	if (!m_fromWords.empty() && GetText() == m_fromWords) m_text.SetWindowText(t.c_str());
+	else if (!PutText(t, "the new shader made from your words")) return;
+	m_fromWords = GetText() == t ? t : std::string();
+
+	// the pictures it is made of: there for the preview at once, and saved along with the shader
+	std::string folder = Edit_ModelFolder();
+	auto have = [&](const std::string &rel) { for (size_t i = 0; i < m_fx.size(); i++) if (m_fx[i].first == rel) return true; return false; };
+	if (p.bRim && !have(folder + "/ministudio_fx_rim.tga")) m_fx.push_back(std::make_pair(folder + "/ministudio_fx_rim.tga", RecolorFx_RimTGA()));
+	if (p.bBolts && !have(folder + "/ministudio_lightning.tga")) m_fx.push_back(std::make_pair(folder + "/ministudio_lightning.tga", RecolorFx_LightningTGA()));
+	for (size_t i = 0; i < p.fires.size(); i++) if (!have(p.fires[i].path + ".tga")) m_fx.push_back(std::make_pair(p.fires[i].path + ".tga", RecolorFx_FireTGA(p.fires[i].c1, p.fires[i].c2)));
+	Pk3_SetOverlay("shaderwords", m_fx);
+
+	std::vector<std::string> names; std::string problem;
+	if (ParseNames(t, names, problem) && !names.empty()) RefreshUse(names[0].c_str());
+	int ticked = 0; TickBase(base, ticked);
+	std::string did; for (size_t i = 0; i < p.did.size(); i++) did += (i ? "; " : "") + p.did[i];
+	SetStatus("Understood: " + did + "." + (say.empty() ? "" : " " + say) + (ticked ? " Press 'Try it on the model'." : " Tick the surfaces below and press 'Try it on the model'."));
+}
+
+// adds the made pictures the text uses to files about to be saved
+void CShaderEd::AddPictures(const std::string &text, FileBundle_t &files)
+{
+	std::string low = Low(text);
+	for (size_t i = 0; i < m_fx.size(); i++)
+	{
+		size_t at = low.find(Low(NoExt(m_fx[i].first)));
+		bool uses = false;
+		for (; at != std::string::npos && !uses; at = low.find(Low(NoExt(m_fx[i].first)), at + 1))		// the whole name, not the start of a longer one
+		{ size_t e = at + NoExt(m_fx[i].first).size(); uses = e >= low.size() || isspace((unsigned char)low[e]) || low[e] == '.'; }
+		if (uses) files.push_back(m_fx[i]);
+	}
 }
 
 void CShaderEd::OnLoad()
@@ -496,6 +586,7 @@ bool CShaderEd::SaveNow(void)
 
 	FileBundle_t files;
 	files.push_back(std::make_pair("shaders/" + base + ".shader", text));
+	AddPictures(text, files);
 	std::string report;
 	bool ok = Bundle_Save(this, ("zzz_" + Edit_ModelName() + "_shaders.pk3").c_str(), files, report);
 	SetStatus(report);
@@ -561,6 +652,11 @@ bool ShaderEditor_RestoreText(const std::string &text)
 	g_pSh->RefreshUse();
 	g_pSh->SetStatus("Brought back from the auto-save. This text is still not saved: press Save to keep it.");
 	return true;
+}
+
+void ShaderEditor_AddPictures(const std::string &text, FileBundle_t &files)
+{
+	if (g_pSh && g_pSh->m_hWnd) g_pSh->AddPictures(text, files);
 }
 
 bool ShaderEditor_GetFile(std::string &fileName, std::string &text, std::vector<std::string> &names)

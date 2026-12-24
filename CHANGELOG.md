@@ -6,6 +6,14 @@ and NOTICE.md for the project's history.
 ModView Mini-Studio grew out of ModView 3.1 and starts its own numbering at
 1.0.0. The 3.x sections below are ModView 3's.
 
+## [Unreleased]
+
+- **Wing Clipper** (Studio > Wing Clipper, toolbar Wing Clipper): put wings from your own model file (`.obj`, `.glm` or `.md3`) on a character and make them flap. Sliders for size, place, tilt and the beat, with a live preview; saved as a new character with a skeleton of its own, so other models are not affected.
+- **Animation editor** (Studio > Animation editor, toolbar Animations), first version: pick an animation and a body part, set keys with sliders, watch it play next to the original, and put it in the game for that character only. Work can be kept in a `.msanim` file.
+- **Shaders in plain words**: write "blue glow around the body, slow pulse" in the shader editor and press Turn into a shader. The pictures the effects need are made for you and saved along with the shader.
+- The shader editor starts with the texture the model's torso wears.
+- **Fixed:** models inside pk3s had no animation names, because `animation.cfg`, `animevents.cfg` and `.frames` files were only read as loose files.
+
 ## [2.1.1] - 2026-12-20
 
 - **Fixed: a model could open with nothing drawn.** ModView remembers each model's last skin; when a model was closed while the skin editor (or Frankenlab) showed its temporary skin, that name was remembered and put back next time, and since it no longer exists every surface was switched off. Temporary skins are no longer remembered, and a remembered skin the model doesn't have any more is skipped.

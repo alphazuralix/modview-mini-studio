@@ -39,8 +39,10 @@ const char *HintFor(const std::string &title)
 	if (title == "Layers") return "Recolor: Add a layer, pick its kind (hue, colorize, replace a color, brightness), limit it to surfaces or a color, and watch the model. Export... (toolbar or Studio menu) when it looks right.";
 	if (title == "Texture view") return "The flat texture with your layers on it. Click the model in pick mode to see where that spot is on the texture.";
 	if (title == "Skin editor") return "Each line: a surface and the texture or shader it wears. Change lines and watch the model; Check for the game tells what would keep it out of the character menu.";
-	if (title == "Shader editor") return "Tick the effects to build a shader, or write it by hand. Check && tidy repairs broken text; Try it shows it on the ticked surfaces.";
+	if (title == "Shader editor") return "Write what you want in words, tick the effects, or write the shader by hand. Check & tidy repairs broken text; Try it shows it on the ticked surfaces.";
 	if (title == "Frankenlab") return "Mix skins: whole parts at the top, single surfaces below, then save it as a new skin. Other models only show up if they share this model's surfaces.";
+	if (title == "Wing Clipper") return "Open a wing model of yours (.obj, .glm, .md3), move the sliders until it sits right, tick Run to watch it beat, then save it as a new character.";
+	if (title == "Animations") return "Pick an animation and a body part, go to a frame and move a slider: that sets a key. Between keys the movement is blended; one key alone changes the whole animation.";
 	return "";
 }
 
@@ -260,6 +262,8 @@ const BarButton_t g_bar[] = {
 	{ 0, NULL, NULL },
 	{ ID_SK_EDITOR,		"Skin editor",		"Edit and optimize the model's .skin files, check them for the game's character menu" },
 	{ ID_FRANKENLAB,	"Frankenlab",		"Mix a new skin from the skins you have: whole parts or single surfaces" },
+	{ ID_WINGCLIP,		"Wing Clipper",		"Put wings from a model file on this character and make them flap" },
+	{ ID_ANIMEDIT,		"Animations",		"Change the poses in an animation, bone by bone, for this character only" },
 	{ 0, NULL, NULL },
 	{ ID_SH_EDITOR,		"Shader editor",	"Make or edit shaders (glow, shine, see-through ...) and try them on the model" },
 	{ ID_SH_CHECK,		"Check shaders",	"Check and tidy up the shaders of a pk3 (broken braces, stray text, duplicates, missing images)" },

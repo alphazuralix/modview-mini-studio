@@ -92,6 +92,11 @@ set(MODVIEW_SOURCES
     code/export_dlg.cpp
     code/shader_tools.cpp
     code/frankenlab.cpp
+    code/wingclip.cpp
+    code/wingclip_ui.cpp
+    code/animkeys.cpp
+    code/animedit.cpp
+    code/plainshader.cpp
     code/studio.cpp
     code/shaderfix.cpp
     code/pk3merge.cpp
