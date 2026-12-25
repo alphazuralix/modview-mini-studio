@@ -26,5 +26,5 @@ Fork of Milamber0/ModView (GPL v2, free - do not sell). Added:
   Nothing is baked into the original textures; layers are applied on a copy when uploading to OpenGL.
 
 ## Build
-VS 2022 Build Tools (C++, MFC), CMake: `cmake -S . -B build -A Win32` / `cmake --build build --config Release` -> `Build\ModViewMiniStudio.exe`.
+VS 2022 Build Tools (C++, MFC), CMake: `cmake -S . -B build64 -A x64` / `cmake --build build64 --config Release` -> `Build\ModViewMiniStudio.exe`.
 New sources: code/pk3.*, recolor.*, recolor_ui.*, recolor_export.cpp, pk3browser.cpp.

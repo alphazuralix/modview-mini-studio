@@ -926,12 +926,9 @@ bool Recolor_IsDirty(void)
 
 bool Recolor_SaveLayers(const char *psPath)
 {
-	FILE *f = fopen(psPath, "wt");
-	if (!f) return false;
-	std::string t = Recolor_LayersText();
-	bool ok = fwrite(t.data(), 1, t.size(), f) == t.size();
-	ok = (fclose(f) == 0) && ok;
-	return ok;
+	std::string t = Recolor_LayersText(), o;
+	for (size_t i = 0; i < t.size(); i++) { if (t[i] == '\n') o += '\r'; o += t[i]; }
+	return File_WriteSafe(psPath, o.data(), o.size());
 }
 
 int Recolor_MapVersion(void)
@@ -939,19 +936,29 @@ int Recolor_MapVersion(void)
 	return g_iMapVersion;
 }
 
+// a whole line, however long it is (the list of surfaces of a layer can be thousands of characters)
+static bool ReadLine(FILE *f, std::string &line)
+{
+	char b[1024];
+	line.clear();
+	while (fgets(b, sizeof(b), f)) { line += b; if (line[line.size() - 1] == '\n') break; }
+	return !line.empty();
+}
+
 bool Recolor_LoadLayers(const char *psPath)
 {
 	FILE *f = fopen(psPath, "rt");
 	if (!f) return false;
 
-	char line[4096];
-	if (!fgets(line, sizeof(line), f) || strncmp(line, "MVRECOLOR", 9)) { fclose(f); return false; }
+	std::string text;
+	if (!ReadLine(f, text) || text.compare(0, 9, "MVRECOLOR")) { fclose(f); return false; }
 
 	std::vector<RecolorLayer_t> loaded;
 	RecolorLayer_t L;
 	bool bIn = false;
-	while (fgets(line, sizeof(line), f))
+	while (ReadLine(f, text))
 	{
+		char *line = &text[0];
 		size_t n = strlen(line);
 		while (n && (line[n-1] == '\n' || line[n-1] == '\r')) line[--n] = 0;
 		char *s = line;

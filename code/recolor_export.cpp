@@ -574,6 +574,9 @@ bool Zip_WriteFiles(const char *psPath, const FileBundle_t &filesIn, std::string
 	// every model_ skin in it gets a menu picture if it has none (Settings > Saving), before the file is opened
 	FileBundle_t files(filesIn);
 	MenuIcons_AddMissing(files);
+	unsigned long long uTotal = 0;
+	for (size_t i = 0; i < files.size(); i++) uTotal += files[i].second.size() + 2 * files[i].first.size() + 100;
+	if (files.size() > 65535 || uTotal > 0x7FFFFFFFull) { err = "That is too much for one pk3 (at most 65,535 files and 2 GB). Make several smaller ones."; return false; }
 	CZipWriter zip(psPath);
 	if (!zip.ok) { err = std::string("Could not create ") + psPath; return false; }
 	for (size_t i = 0; i < files.size(); i++)

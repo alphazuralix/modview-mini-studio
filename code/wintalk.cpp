@@ -443,7 +443,7 @@ static bool HandleCommands(LPCSTR psString, byte *pbCommandData, int iCommandDat
 		//
 		HTREEITEM hTreeItem = ModelTree_GetRootSurface(hModel);
 		
-		CommArea_CommandAck(va("%d",hTreeItem));
+		CommArea_CommandAck(va("%I64d",(__int64)(INT_PTR)hTreeItem));
 	}
 	else				
 	IF_ARG("modeltree_getrootbone")	// <modelhandle>
@@ -456,7 +456,7 @@ static bool HandleCommands(LPCSTR psString, byte *pbCommandData, int iCommandDat
 		//
 		HTREEITEM hTreeItem = ModelTree_GetRootBone(hModel);
 
-		CommArea_CommandAck(va("%d",hTreeItem));
+		CommArea_CommandAck(va("%I64d",(__int64)(INT_PTR)hTreeItem));
 	}
 	else
 	// this version MUST be the first of the two, or the shorter one will early-match even a long command
@@ -464,7 +464,7 @@ static bool HandleCommands(LPCSTR psString, byte *pbCommandData, int iCommandDat
 	{
 		psArg = NEXT_ARG;
 
-		HTREEITEM	hTreeItem	= (HTREEITEM) atoi(psArg);
+		HTREEITEM	hTreeItem	= (HTREEITEM) (INT_PTR) _atoi64(psArg);
 		LPCSTR		psText		= ModelTree_GetItemText(hTreeItem,true);
 
 		CommArea_CommandAck(psText);
@@ -474,7 +474,7 @@ static bool HandleCommands(LPCSTR psString, byte *pbCommandData, int iCommandDat
 	{
 		psArg = NEXT_ARG;
 
-		HTREEITEM	hTreeItem	= (HTREEITEM) atoi(psArg);
+		HTREEITEM	hTreeItem	= (HTREEITEM) (INT_PTR) _atoi64(psArg);
 		LPCSTR		psText		= ModelTree_GetItemText(hTreeItem);
 
 		CommArea_CommandAck(psText);
@@ -484,20 +484,20 @@ static bool HandleCommands(LPCSTR psString, byte *pbCommandData, int iCommandDat
 	{
 		psArg = NEXT_ARG;
 
-		HTREEITEM	hTreeItem = (HTREEITEM) atoi(psArg);
+		HTREEITEM	hTreeItem = (HTREEITEM) (INT_PTR) _atoi64(psArg);
 					hTreeItem = ModelTree_GetChildItem(hTreeItem);
 
-		CommArea_CommandAck(va("%d",hTreeItem));
+		CommArea_CommandAck(va("%I64d",(__int64)(INT_PTR)hTreeItem));
 	}
 	else
 	IF_ARG("modeltree_getnextsiblingitem")
 	{
 		psArg = NEXT_ARG;
 
-		HTREEITEM	hTreeItem = (HTREEITEM) atoi(psArg);
+		HTREEITEM	hTreeItem = (HTREEITEM) (INT_PTR) _atoi64(psArg);
 					hTreeItem = ModelTree_GetNextSiblingItem(hTreeItem);
 
-		CommArea_CommandAck(va("%d",hTreeItem));
+		CommArea_CommandAck(va("%I64d",(__int64)(INT_PTR)hTreeItem));
 	}
 	else
 	IF_ARG("errorbox_disable")

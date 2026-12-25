@@ -17,6 +17,11 @@
 #define MODVIEW_VERSION_STRING			"@MODVIEW_VERSION_STRING@"
 
 // The product's name and its program file (the updater looks for that file in a release zip)
+#ifdef _WIN64
+#define MODVIEW_BITS					"64-bit"
+#else
+#define MODVIEW_BITS					"32-bit"
+#endif
 #define MODVIEW_PRODUCT_NAME			"ModView Mini-Studio"
 #define MODVIEW_EXE_NAME				"ModViewMiniStudio.exe"
 

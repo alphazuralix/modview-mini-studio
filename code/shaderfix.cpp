@@ -94,8 +94,7 @@ bool SaveFix(Fix_t &fx)
 	for (std::set<std::string>::const_iterator it = fx.surfaces.begin(); it != fx.surfaces.end(); ++it) { if (!first) o += ","; o += *it; first = false; }
 	o += "\n";
 	for (size_t i = 0; i < fx.rules.size(); i++) o += "rule=" + fx.rules[i].base + "\n" + fx.rules[i].tmpl + "\nendrule\n";
-	FILE *f = fopen(fx.file.c_str(), "wb"); if (!f) return false;
-	bool ok = fwrite(o.data(), 1, o.size(), f) == o.size(); fclose(f); return ok;
+	return File_WriteSafe(fx.file.c_str(), o.data(), o.size());
 }
 
 void LoadFixes(void)

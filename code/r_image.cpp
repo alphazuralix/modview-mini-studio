@@ -110,6 +110,11 @@ static void LoadBMP( const char *name, byte **pic, int *width, int *height )
 	if (!buffer) {
 		return;
 	}
+	if (length < 54)
+	{
+		ri.FS_FreeFile (buffer);
+		ri.Error( ERR_DROP, "LoadBMP: %s is cut short\n", name );
+	}
 
 	buf_p = buffer;
 
@@ -144,10 +149,11 @@ static void LoadBMP( const char *name, byte **pic, int *width, int *height )
 	bmpHeader.importantColors = LittleLong( * ( long * ) buf_p );
 	buf_p += 4;
 
-	memcpy( bmpHeader.palette, buf_p, sizeof( bmpHeader.palette ) );
-
-	if ( bmpHeader.bitsPerPixel == 8 )
+	if ( bmpHeader.bitsPerPixel == 8 && length >= 54 + 1024 )
+	{
+		memcpy( bmpHeader.palette, buf_p, sizeof( bmpHeader.palette ) );
 		buf_p += 1024;
+	}
 
 	if ( bmpHeader.id[0] != 'B' && bmpHeader.id[1] != 'M' ) 
 	{
@@ -171,6 +177,11 @@ static void LoadBMP( const char *name, byte **pic, int *width, int *height )
 	if ( rows < 0 )
 		rows = -rows;
 	numPixels = columns * rows;
+	if ( bmpHeader.bitsPerPixel == 16 || columns < 1 || rows < 1 || columns > 8192 || rows > 8192 || (__int64)numPixels * (bmpHeader.bitsPerPixel / 8) > length - (buf_p - buffer) )
+	{
+		ri.FS_FreeFile (buffer);
+		ri.Error( ERR_DROP, "LoadBMP: %s is damaged or of a kind that isn't supported\n", name );
+	}
 
 	if ( width ) 
 		*width = columns;
@@ -612,12 +623,17 @@ void LoadTGA ( const char *name, byte **pic, int *width, int *height)
 	// load the file
 	//
 	byte *pTempLoadedBuffer = 0;
-	ri.FS_ReadFile ( ( char * ) name, (void **)&pTempLoadedBuffer);
+	int iFileBytes = ri.FS_ReadFile ( ( char * ) name, (void **)&pTempLoadedBuffer);
 	if (!pTempLoadedBuffer) {
 		return;
 	}
 
 	TGAHeader_t *pHeader = (TGAHeader_t *) pTempLoadedBuffer;
+
+	if (iFileBytes < (int)sizeof(TGAHeader_t))
+	{
+		TGA_FORMAT_ERROR("LoadTGA: the file is empty or cut short\n");
+	}
 
 	if (pHeader->byColourmapType!=0)
 	{	
@@ -671,6 +687,29 @@ void LoadTGA ( const char *name, byte **pic, int *width, int *height)
 		if (pHeader->byImagePlanes != 24 && pHeader->byImagePlanes != 32)	// probably won't happen, but avoids compressed greyscales?
 		{
 			TGA_FORMAT_ERROR("LoadTGA: RLE-RGB Images (type 10) must be 24 or 32 bit\n");
+		}
+	}
+
+	if (!pHeader->wImageWidth || !pHeader->wImageHeight || pHeader->wImageWidth > 8192 || pHeader->wImageHeight > 8192)
+	{
+		TGA_FORMAT_ERROR("LoadTGA: the size in the file is 0 or more than 8192\n");
+	}
+
+	// The code below reads as many bytes as the picture should have. A file that is cut short gets zeros for the rest,
+	// so what there is of it still shows. (Packed: at most five bytes are read per pixel.)
+	{
+		int iPixels = pHeader->wImageWidth * pHeader->wImageHeight;
+		int iNeeded = sizeof(TGAHeader_t) + pHeader->byIDFieldLength + iPixels * (pHeader->byImageType == 10 ? 5 : pHeader->byImagePlanes / 8);
+		if (iNeeded > iFileBytes)
+		{
+			byte *pBigger = (byte *) realloc(pTempLoadedBuffer, iNeeded);
+			if (!pBigger)
+			{
+				TGA_FORMAT_ERROR("LoadTGA: not enough memory\n");
+			}
+			memset(pBigger + iFileBytes, 0, iNeeded - iFileBytes);
+			pTempLoadedBuffer = pBigger;
+			pHeader = (TGAHeader_t *) pTempLoadedBuffer;
 		}
 	}
 
@@ -910,7 +949,7 @@ TGADone:
 
 	if (bFormatErrors)
 	{
-		ErrorBox(va("Error parsing file \"%s\"!\n\n",name, sErrorString));
+		ErrorBox(va("Error parsing file \"%s\"!\n\n%s",name, sErrorString));
 	}
 }
  
@@ -939,6 +978,11 @@ static void LoadPCX ( const char *filename, byte **pic, byte **palette, int *wid
 	if (!raw) {
 		return;
 	}
+	if (len < (int)sizeof(pcx_t) + 768) {
+		ri.FS_FreeFile (raw);
+		return;
+	}
+	const byte *rawEnd = raw + len - 1;		// two bytes are read at a time
 
 	//
 	// parse the PCX file
@@ -954,7 +998,9 @@ static void LoadPCX ( const char *filename, byte **pic, byte **palette, int *wid
 		|| pcx->encoding != 1
 		|| pcx->bits_per_pixel != 8
 		|| xmax >= 1024
-		|| ymax >= 1024)
+		|| ymax >= 1024
+		|| xmax < 0
+		|| ymax < 0)
 	{
 		ri.Printf (PRINT_ALL, "Bad pcx file %s (%i x %i) (%i x %i)\n", filename, xmax+1, ymax+1, pcx->xmax, pcx->ymax);
 		return;
@@ -982,6 +1028,8 @@ static void LoadPCX ( const char *filename, byte **pic, byte **palette, int *wid
 	{
 		for (x=0 ; x<=xmax ; )
 		{
+			if (raw >= rawEnd)
+				break;
 			dataByte = *raw++;
 
 			if((dataByte & 0xC0) == 0xC0)
@@ -992,7 +1040,7 @@ static void LoadPCX ( const char *filename, byte **pic, byte **palette, int *wid
 			else
 				runLength = 1;
 
-			while(runLength-- > 0)
+			while(runLength-- > 0 && x <= xmax)
 				pix[x++] = dataByte;
 		}
 
@@ -1065,12 +1113,13 @@ void R_LoadImage2( const char *name, byte **pic, int *width, int *height ) {
 	}
 
 	char *psExt = const_cast<char*>( strstr( name, "." ) );
-	strcpy(g_sImageExtension,psExt?psExt:"");
+	Q_strncpyz(g_sImageExtension,psExt?psExt:"",sizeof(g_sImageExtension));
 
 	if ( !Q__stricmp( name+len-4, ".tga" ) ) {
 	  LoadTGA( name, pic, width, height );            // try tga first
     if (!*pic) {                                    //
-		  char altname[MAX_QPATH];                      // try jpg in place of tga 
+		  char altname[MAX_OSPATH];                     // try jpg in place of tga 
+      if (len >= sizeof(altname)) return;
       strcpy( altname, name );                      
       len = strlen( altname );                  
       altname[len-3] = 'j';
@@ -1134,6 +1183,7 @@ void R_LoadImage1( const char *name, byte **pic, int *width, int *height )
 	//
 
 	COM_StripExtension(name, work);
+	if (strlen(work) + 4 >= sizeof(work)) return;		// longer than the game allows, so it can't be found there either
 	COM_DefaultExtension( work, sizeof( work ), ".png" );
 	LoadPNG32( work, pic, width, height, NULL ); 			// try png first
 	if(*pic)
@@ -1179,11 +1229,20 @@ void R_LoadImage( const char *name, byte **pic, int *width, int *height )
 
 		if (bXMenPathHack)
 			strcpy(sTempName,"textures/");
-		strcat(sTempName,name);
+		strncat(sTempName,name,sizeof(sTempName)-20);
 
 		gbInImageLoader = true;
 		{
-			R_LoadImage1( sTempName, pic, width, height );
+			try
+			{
+				R_LoadImage1( sTempName, pic, width, height );
+			}
+			catch(LPCSTR psMessage)		// ri.Error: nobody above catches it, and one bad picture must not end the program
+			{
+				gbInImageLoader = false;
+				*pic = NULL;
+				ErrorBox(psMessage);
+			}
 		}
 		gbInImageLoader = false;
 	}

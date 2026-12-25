@@ -109,15 +109,18 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
 
   # ---------------------------------------------------------------------------
-  # Windows Release build. Single x86 matrix entry - Mini-Studio is a 32-bit MFC
-  # application and the 64-bit port is deferred (see conversation in issue
-  # TBD / task notes).
+  # Windows Release builds: x64 for everyone on a 64-bit Windows, x86 for the rest.
   # ---------------------------------------------------------------------------
   windows:
     name: Windows Release
     needs: [check-changes, compute-version]
     if: needs.check-changes.outputs.should_run == 'true'
     runs-on: windows-2022
+    strategy:
+      matrix:
+        include:
+          - { arch: x64, platform: x64, out: Build }
+          - { arch: x86, platform: Win32, out: Build32 }
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -131,24 +134,23 @@ jobs:
       - name: Configure CMake
         shell: bash
         run: |
-          cmake -S . -B build -A Win32 \
+          cmake -S . -B obj -A ${{ matrix.platform }} \
             -DCMAKE_BUILD_TYPE=Release \
             -DMODVIEW_VERSION_STRING="${{ needs.compute-version.outputs.version }}"
 
       - name: Build
         shell: bash
-        run: cmake --build build --config Release -j $NUMBER_OF_PROCESSORS --target ModView
+        run: cmake --build obj --config Release -j $NUMBER_OF_PROCESSORS --target ModView
 
       - name: Stage release artifacts
         shell: bash
         run: |
           mkdir -p dist
-          # CMakeLists sets CMAKE_RUNTIME_OUTPUT_DIRECTORY to <src>/Build, so
-          # the exe lands at the repo root's Build/ regardless of where we
-          # configure. Copy the README alongside so release-goers have the
+          # CMakeLists puts the exe in the repo root's Build/ (64-bit) or
+          # Build32/, regardless of where we configure. Copy the README alongside so release-goers have the
           # intro text, plus LICENSE + NOTICE for GPLv2 compliance - every
           # distributed binary needs the license text next to it.
-          cp Build/ModViewMiniStudio.exe dist/
+          cp ${{ matrix.out }}/ModViewMiniStudio.exe dist/
           cp README.md dist/ 2>/dev/null || true
           cp LICENSE dist/ 2>/dev/null || true
           cp NOTICE.md dist/ 2>/dev/null || true
@@ -156,7 +158,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ModViewMiniStudio-windows-x86
+          name: ModViewMiniStudio-windows-${{ matrix.arch }}
           path: dist
           if-no-files-found: error
 
@@ -175,17 +177,18 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Download artifact
+      - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
-          name: ModViewMiniStudio-windows-x86
+          pattern: ModViewMiniStudio-windows-*
           path: artifact
 
-      - name: Create zip
+      - name: Create zips
         shell: bash
         run: |
-          cd artifact
-          zip -r "../ModViewMiniStudio-${{ needs.compute-version.outputs.version }}-windows-x86.zip" .
+          for arch in x64 x86; do
+            (cd "artifact/ModViewMiniStudio-windows-$arch" && zip -r "$GITHUB_WORKSPACE/ModViewMiniStudio-${{ needs.compute-version.outputs.version }}-windows-$arch.zip" .)
+          done
 
       - name: Setup git authentication
         run: |
@@ -243,4 +246,13 @@ jobs:
           prerelease: false
           generate_release_notes: true
           body_path: RELEASE_NOTES.md
+          files: ModViewMiniStudio-${{ needs.compute-version.outputs.version }}-windows-x64.zip
+          fail_on_unmatched_files: true
+
+      # The 64-bit version is the default: versions up to 2.1.1 install the first zip of a release, so it goes up first.
+      - name: Add the 32-bit zip
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
           files: ModViewMiniStudio-${{ needs.compute-version.outputs.version }}-windows-x86.zip
+          fail_on_unmatched_files: true

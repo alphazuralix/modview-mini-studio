@@ -1,25 +1,14 @@
-// CG: This file was added by the Splash Screen component.
+// Splash.h : the start-up screen, shown while the program loads
+//
 
 #ifndef _SPLASH_SCRN_
 #define _SPLASH_SCRN_
 
-// Splash.h : header file
-//
-
-/////////////////////////////////////////////////////////////////////////////
-//   Splash Screen class
-
 class CSplashWnd : public CWnd
 {
-// Construction
 protected:
 	CSplashWnd();
 
-// Attributes:
-public:
-	CBitmap m_bitmap;
-
-// Operations
 public:
 	static void EnableSplashScreen(BOOL bEnable = TRUE);
 	static void ShowSplashScreen(CWnd* pParentWnd = NULL);
@@ -27,31 +16,26 @@ public:
 	static void StatusMessage(LPCSTR psMessage);
 	static void HideSplashScreen(bool bCalledFromApp);
 
-
-// Overrides
-	// ClassWizard generated virtual function overrides
-	//{{AFX_VIRTUAL(CSplashWnd)
-	//}}AFX_VIRTUAL
-
-// Implementation
-public:
-	~CSplashWnd();
+	virtual ~CSplashWnd();
 	virtual void PostNcDestroy();
 
 protected:
 	BOOL Create(CWnd* pParentWnd = NULL);
+
+	CRect m_link;			// where the address of ModView 3 is
+
 	static BOOL c_bShowSplashWnd;
 	static CSplashWnd* c_pSplashWnd;
 
-// Generated message map functions
-protected:
-	//{{AFX_MSG(CSplashWnd)
 	afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
+	afx_msg BOOL OnEraseBkgnd(CDC *) { return TRUE; }
 	afx_msg void OnPaint();
-	afx_msg void OnTimer(UINT nIDEvent);
-	//}}AFX_MSG
+	afx_msg void OnTimer(UINT_PTR nIDEvent);
+	afx_msg void OnLButtonUp(UINT nFlags, CPoint point);
+	afx_msg BOOL OnSetCursor(CWnd *pWnd, UINT nHitTest, UINT message);
 	DECLARE_MESSAGE_MAP()
 };
 
+#define MODVIEW3_URL "https://github.com/Milamber0/ModView"		// the program this one is built on
 
 #endif

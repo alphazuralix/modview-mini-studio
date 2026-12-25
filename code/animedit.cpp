@@ -83,6 +83,7 @@ public:
 	void Info(const std::string &s) { SetDlgItemText(IDN_INFO, s.c_str()); }
 	CListBox *List() { return (CListBox *)GetDlgItem(IDN_LIST); }
 	std::string Bone() { int i = (int)SendDlgItemMessage(IDN_BONE, CB_GETCURSEL, 0, 0); return i >= 0 && i < (int)m_boneName.size() ? m_boneName[i] : ""; }
+	bool Valid() { return m_seq >= 0 && m_seq < (int)g_edits.size(); }		// an animation is picked (not so after the model failed to open again)
 	int  Frame() { return (int)SendDlgItemMessage(IDN_FRAME, TBM_GETPOS, 0, 0); }
 
 	// "" = fine
@@ -107,7 +108,7 @@ public:
 		for (int i = 0; i < (int)(sizeof(g_friendly) / sizeof(g_friendly[0])); i++) if (std::find(low.begin(), low.end(), g_friendly[i].bone) != low.end())
 		{ SendDlgItemMessage(IDN_BONE, CB_ADDSTRING, 0, (LPARAM)(std::string(g_friendly[i].label) + "   (" + g_friendly[i].bone + ")").c_str()); m_boneName.push_back(g_friendly[i].bone); }
 		for (size_t i = 0; i < low.size(); i++) if (std::find(m_boneName.begin(), m_boneName.end(), low[i]) == m_boneName.end()) { SendDlgItemMessage(IDN_BONE, CB_ADDSTRING, 0, (LPARAM)g_bones[i].name.c_str()); m_boneName.push_back(low[i]); }
-		SendDlgItemMessage(IDN_BONE, CB_SETCURSEL, (std::min)((size_t)3, m_boneName.size() - 1), 0);
+		SendDlgItemMessage(IDN_BONE, CB_SETCURSEL, m_boneName.size() > 3 ? 3 : 0, 0);
 		for (int i = 0; i < 6; i++) { SendDlgItemMessage(IDN_SL + i, TBM_SETRANGEMIN, FALSE, i < 3 ? -120 : -80); SendDlgItemMessage(IDN_SL + i, TBM_SETRANGEMAX, TRUE, i < 3 ? 120 : 80); }
 		CAutoLayout::Growers_t g; g.push_back(std::make_pair((UINT)IDN_LIST, 1.0f));
 		m_lay.Finish(this, "Win_AnimEdit", g);
@@ -143,14 +144,15 @@ public:
 	}
 	void GoTo(int f)
 	{
-		ModelContainer_t *c = C(); if (!c || m_seq < 0) return;
+		ModelContainer_t *c = C(); if (!c || !Valid()) return;
 		f = (std::max)(0, (std::min)(f, g_edits[m_seq].count - 1));
 		c->iCurrentFrame_Primary = c->iOldFrame_Primary = g_edits[m_seq].first + f;
 		SendDlgItemMessage(IDN_FRAME, TBM_SETPOS, TRUE, f); FrameShown(f); ModelList_ForceRedraw();
 	}
-	void FrameShown(int f) { m_lastFrame = f; char b[40]; sprintf(b, "%d of %d", f + 1, g_edits[m_seq].count); SetDlgItemText(IDN_FRAMETXT, b); ShowSliders(); }
+	void FrameShown(int f) { if (!Valid()) return; m_lastFrame = f; char b[40]; sprintf(b, "%d of %d", f + 1, g_edits[m_seq].count); SetDlgItemText(IDN_FRAMETXT, b); ShowSliders(); }
 	void ShowSliders()
 	{
+		if (!Valid()) return;
 		AnimKey_t k = { { 0, 0, 0, 0, 0, 0 } }; AnimSeqEdit_t &e = g_edits[m_seq]; std::map<std::string, AnimTrack_t>::iterator it = e.bones.find(Bone());
 		if (it != e.bones.end() && !AnimKeys_At(e, it->second, Frame(), k)) memset(&k, 0, sizeof(k));
 		for (int i = 0; i < 6; i++) { SendDlgItemMessage(IDN_SL + i, TBM_SETPOS, TRUE, (int)floorf(k.v[i] * (i < 3 ? 1 : 4) + 0.5f)); ShowVal(i, k.v[i]); }
@@ -165,25 +167,25 @@ public:
 	}
 	void FillList(const std::string &bone = "", int frame = -1)
 	{
-		CListBox *l = List(); l->ResetContent(); m_rows.clear();
+		CListBox *l = List(); l->ResetContent(); m_rows.clear(); if (!Valid()) return;
 		AnimSeqEdit_t &e = g_edits[m_seq];
 		for (std::map<std::string, AnimTrack_t>::iterator it = e.bones.begin(); it != e.bones.end(); ++it) for (AnimTrack_t::iterator k = it->second.begin(); k != it->second.end(); ++k)
 		{
 			std::string label = it->first; for (int i = 0; i < (int)(sizeof(g_friendly) / sizeof(g_friendly[0])); i++) if (it->first == g_friendly[i].bone) label = g_friendly[i].label;
-			const float *v = k->second.v; char b[256]; sprintf(b, "%s, frame %d:   turned %+.0f / %+.0f / %+.0f", label.c_str(), k->first + 1, v[0], v[1], v[2]);
+			const float *v = k->second.v; char b[256]; sprintf(b, "%.80s, frame %d:   turned %+.0f / %+.0f / %+.0f", label.c_str(), k->first + 1, v[0], v[1], v[2]);
 			if (fabsf(v[3]) + fabsf(v[4]) + fabsf(v[5]) > 0.01f) sprintf(b + strlen(b), "   moved %+.2f / %+.2f / %+.2f", v[3], v[4], v[5]);
 			int n = l->AddString(b); m_rows.push_back(std::make_pair(it->first, k->first)); if (it->first == bone && k->first == frame) l->SetCurSel(n);
 		}
 	}
 	std::vector< std::pair<std::string, int> > m_rows;
 
-	void SetKey(const AnimKey_t &k) { std::string b = Bone(); if (b.empty() || m_seq < 0) return; g_edits[m_seq].bones[b][Frame()] = k; m_bDirty = true; FillList(b, Frame()); ModelList_ForceRedraw(); }
+	void SetKey(const AnimKey_t &k) { std::string b = Bone(); if (b.empty() || !Valid()) return; g_edits[m_seq].bones[b][Frame()] = k; m_bDirty = true; FillList(b, Frame()); ModelList_ForceRedraw(); }
 	void Stop() { if (m_bPlay) { m_bPlay = false; CheckDlgButton(IDN_PLAY, BST_UNCHECKED); Model_StopAnim(); } }
 
 	afx_msg void OnHScroll(UINT n, UINT pos, CScrollBar *p)
 	{
 		int id = p ? p->GetDlgCtrlID() : 0;
-		if (!Ours() || m_seq < 0) return;
+		if (!Ours() || !Valid()) return;
 		if (id == IDN_FRAME) { Stop(); GoTo(Frame()); return; }
 		if (id >= IDN_SL && id < IDN_SL + 6)
 		{
@@ -223,13 +225,14 @@ public:
 	}
 	afx_msg void OnDel()
 	{
+		if (!Valid()) return;
 		int i = List()->GetCurSel(); if (i < 0 || i >= (int)m_rows.size()) { Info("Select a key in the list first."); return; }
 		std::map<std::string, AnimTrack_t> &b = g_edits[m_seq].bones; b[m_rows[i].first].erase(m_rows[i].second); if (b[m_rows[i].first].empty()) b.erase(m_rows[i].first);
 		m_bDirty = true; FillList(); ShowSliders(); ModelList_ForceRedraw();
 	}
 	afx_msg void OnClear()
 	{
-		if (g_edits[m_seq].bones.empty()) return;
+		if (!Valid() || g_edits[m_seq].bones.empty()) return;
 		if (AfxMessageBox(("Take every key out of " + g_edits[m_seq].name + "?").c_str(), MB_YESNO | MB_ICONQUESTION) != IDYES) return;
 		g_edits[m_seq].bones.clear(); m_bDirty = true; FillList(); ShowSliders(); ModelList_ForceRedraw();
 	}
@@ -243,9 +246,8 @@ public:
 		if (!Any()) { Info("There are no keys yet."); return false; }
 		CFileDialog dlg(FALSE, "msanim", (m_model + ".msanim").c_str(), OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR, "Animation edits (*.msanim)|*.msanim||", this);
 		if (dlg.DoModal() != IDOK) return false;
-		std::string t = AnimKeys_ToText(Used(), m_model); FILE *f = fopen(dlg.GetPathName(), "wb");
-		bool ok = f && fwrite(t.data(), 1, t.size(), f) == t.size(); if (f) ok = fclose(f) == 0 && ok;
-		if (!ok) { AfxMessageBox("The file could not be written."); return false; }
+		std::string t = AnimKeys_ToText(Used(), m_model);
+		if (!File_WriteSafe(dlg.GetPathName(), t.data(), t.size())) { AfxMessageBox("The file could not be written."); return false; }
 		m_bDirty = false; Info("Saved. Open it again here to go on later."); return true;
 	}
 	afx_msg void OnOpenWork()
@@ -255,16 +257,25 @@ public:
 		CFileDialog dlg(TRUE, "msanim", NULL, OFN_HIDEREADONLY | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR, "Animation edits (*.msanim)|*.msanim||", this);
 		if (dlg.DoModal() == IDOK) OpenWork((LPCSTR)dlg.GetPathName());
 	}
-	void OpenWork(const std::string &path)
+	bool OpenWork(const std::string &path)
 	{
 		std::string t; FILE *f = fopen(path.c_str(), "rb"); if (f) { char b[4096]; size_t n; while ((n = fread(b, 1, sizeof(b), f)) > 0) t.append(b, n); fclose(f); }
-		AnimEdits_t e; if (!AnimKeys_FromText(t, e)) { AfxMessageBox("That is not a file with animation edits."); return; }
+		return TakeWork(t);
+	}
+	bool TakeWork(const std::string &t)
+	{
+		AnimEdits_t e; if (!AnimKeys_FromText(t, e)) { AfxMessageBox("That is not a file with animation edits."); return false; }
 		// where the animations are in this model's skeleton now
-		ModelContainer_t *c = C(); std::string gone; AnimEdits_t ok;
-		for (size_t i = 0; i < e.size(); i++) { int s = Model_Sequence_IndexForName(c, e[i].name.c_str()); if (s < 0) { gone += "  " + e[i].name + "\n"; continue; } const Sequence_t &q = c->SequenceList[s]; e[i].first = q.iStartFrame; e[i].count = (std::max)(1, q.iFrameCount); e[i].loop = q.iLoopFrame >= 0; ok.push_back(e[i]); }
-		if (ok.empty()) { AfxMessageBox("This model has none of the animations in that file."); return; }
+		ModelContainer_t *c = C(); std::string gone; AnimEdits_t ok; int late = 0; if (!c) return false;
+		for (size_t i = 0; i < e.size(); i++) { int s = Model_Sequence_IndexForName(c, e[i].name.c_str()); if (s < 0) { gone += "  " + e[i].name + "\n"; continue; } const Sequence_t &q = c->SequenceList[s]; e[i].first = q.iStartFrame; e[i].count = (std::max)(1, q.iFrameCount); e[i].loop = q.iLoopFrame >= 0;
+			// the animation may be shorter here than where the work was made: keys past its end can't be seen or reached
+			for (std::map<std::string, AnimTrack_t>::iterator it = e[i].bones.begin(); it != e[i].bones.end(); ) { AnimTrack_t &k = it->second; while (!k.empty() && k.rbegin()->first >= e[i].count) { k.erase(--k.end()); late++; } if (k.empty()) it = e[i].bones.erase(it); else ++it; }
+			ok.push_back(e[i]); }
+		if (ok.empty()) { AfxMessageBox("This model has none of the animations in that file."); return false; }
 		Stop(); g_edits = ok; m_bDirty = false; SetAnim(Model_Sequence_IndexForName(c, ok[0].name.c_str()));
 		if (!gone.empty()) AfxMessageBox(("This model doesn't have these animations, so they were left out:\n\n" + gone).c_str());
+		if (late) AfxMessageBox((std::to_string((long long)late) + " key(s) were left out: these animations are shorter on this model.").c_str());
+		return true;
 	}
 
 	// reads the model again from the game's files and goes on with the same animation, without keys
@@ -409,4 +420,18 @@ void AnimEdit_Show(CWnd *pParent)
 }
 
 bool AnimEdit_IsDirty(void) { return g_pAnim && g_pAnim->m_bDirty && g_pAnim->Any(); }
+bool AnimEdit_GetWork(std::string &text, std::string &modelPath)
+{
+	if (!AnimEdit_IsDirty()) return false;
+	text = AnimKeys_ToText(g_pAnim->Used(), g_pAnim->m_model); modelPath = g_pAnim->m_path;
+	return true;
+}
+bool AnimEdit_SaveNow(void) { return !AnimEdit_IsDirty() || g_pAnim->KeepWork(); }
+bool AnimEdit_RestoreWork(const std::string &text)
+{
+	AnimEdit_Show(AfxGetMainWnd());
+	if (!g_pAnim || !g_pAnim->Ours() || !g_pAnim->TakeWork(text)) return false;
+	g_pAnim->m_bDirty = true;
+	return true;
+}
 void AnimEdit_Shutdown(void) { g_bLive = false; }

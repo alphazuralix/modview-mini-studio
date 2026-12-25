@@ -9,6 +9,7 @@
 #include "textures.h"
 //
 #include "R_Model.h"
+#include "modelcheck.h"
 
 
 trGlobals_t tr;
@@ -24,7 +25,7 @@ void Com_Printf( const char *format, ... )
 	index = (++index)&15;
 	
 	va_start (argptr, format);
-	vsprintf (string[index], format,argptr);
+	_vsnprintf (string[index], sizeof(string[0])-1, format,argptr);
 	va_end (argptr);
 
 	OutputDebugString(string[index]);	
@@ -73,8 +74,9 @@ char *COM_SkipPath (char *pathname)
 COM_StripExtension
 ============
 */
-void COM_StripExtension( const char *in, char *out ) {
-	while ( *in && *in != '.' ) {
+void COM_StripExtension( const char *in, char *out ) {	// out: MAX_QPATH chars, longer names are cut off
+	const char *end = out + MAX_QPATH - 1;
+	while ( *in && *in != '.' && out < end ) {
 		*out++ = *in++;
 	}
 	*out = 0;
@@ -186,7 +188,7 @@ void Crap_Error( int errorLevel, const char *format, ...)
 	static char	string[1024];
 	
 	va_start (argptr, format);
-	vsprintf (string, format,argptr);
+	_vsnprintf (string, sizeof(string)-1, format,argptr);
 	va_end (argptr);
 
 	// should maybe switch-case off these, but for now...
@@ -244,7 +246,8 @@ int Crap_FS_ReadFile( const char *qpath, void **buffer )
 	byte*	buf = NULL;
 
 	if ( !gamedir[0]) {
-		Com_Error( ERR_FATAL, "Filesystem call made without initialization\n" );
+		if ( buffer ) *buffer = NULL;
+		return -1;		// no game folder known yet: nothing to be found
 	}
 
 	if ( !qpath || !qpath[0] ) {
@@ -252,7 +255,8 @@ int Crap_FS_ReadFile( const char *qpath, void **buffer )
 	}
 
 	char sTemp[1024];
-	sprintf(sTemp,"%s%s",bHackToAllowFullPathDuringTestFunc?"":gamedir,qpath);
+	_snprintf(sTemp,sizeof(sTemp)-1,"%s%s",bHackToAllowFullPathDuringTestFunc?"":gamedir,qpath);
+	sTemp[sizeof(sTemp)-1] = 0;
 
 	if (!FileExists(sTemp))
 	{
@@ -616,6 +620,7 @@ ModelHandle_t RE_RegisterModel( const char *name ) {
 		}
 
 		bool bIsFakeGLA = false;
+		int iFileBytes = 0;
 		if (!strcmp(filename,"*default.gla"))
 		{
 			bIsFakeGLA = true;
@@ -630,10 +635,12 @@ ModelHandle_t RE_RegisterModel( const char *name ) {
 			{
 				buf = (unsigned *) malloc(iBytesRead);
 				memcpy(buf,pCachedVersion, iBytesRead);
+				iFileBytes = iBytesRead;
 			}
 			else
 			{
 				iBytesRead = ri.FS_ReadFile( filename, (void **)&buf );
+				iFileBytes = iBytesRead;
 
 				if (buf)
 				{
@@ -653,6 +660,21 @@ ModelHandle_t RE_RegisterModel( const char *name ) {
 		
 //		loadmodel = mod;
 		
+		if (!bIsFakeGLA)
+		{
+			// the loader and the renderer trust every number in the file: look it over first
+			const char *psWrong = iFileBytes < 8 ? "the file is empty or cut short" : NULL;
+			if (!psWrong && *(int *)buf == MDXM_IDENT) psWrong = Glm_Problem((byte *)buf, iFileBytes);
+			if (!psWrong && *(int *)buf == MDXA_IDENT) psWrong = Gla_Problem((byte *)buf, iFileBytes);
+			if (!psWrong && *(int *)buf == MD3_IDENT) psWrong = Md3_Problem((byte *)buf, iFileBytes);
+			if (psWrong)
+			{
+				ri.FS_FreeFile (buf);
+				ri.Printf (PRINT_WARNING, "%s can't be opened: %s.\n", name, psWrong);
+				goto fail;
+			}
+		}
+
 		ident = LL(*(unsigned *)buf);	// shouldn't really LL this if a fake GLA, but ModView is Intel-endian, so NP.
 		if ( ident == MD4_IDENT ) 
 		{
@@ -943,7 +965,7 @@ static qboolean R_LoadMD4( model_t *mod, void *buffer, const char *mod_name ) {
     // we don't need to swap tags in the renderer, they aren't used
     
 	// swap all the frames
-	frameSize = (int)( &((md4Frame_t *)0)->bones[ md4->numBones ] );
+	frameSize = (int)(size_t)( &((md4Frame_t *)0)->bones[ md4->numBones ] );
     for ( i = 0 ; i < md4->numFrames ; i++, frame++) {
 	    frame = (md4Frame_t *) ( (byte *)md4 + md4->ofsFrames + i * frameSize );
     	frame->radius = LF( frame->radius );

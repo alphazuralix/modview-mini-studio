@@ -14,6 +14,7 @@
 #include "pk3.h"
 #include "generic_stuff.h"
 #include "edit_common.h"
+#include "studio.h"
 #include <shlobj.h>
 #include <vector>
 #include <string>
@@ -37,6 +38,8 @@ namespace {
 #define IDC_S_ALWAYS	3126
 #define IDC_V_INFO		3140
 #define IDC_V_ICONS		3141
+#define IDC_B_INFO		3160
+#define IDC_B_ICONS		3161
 
 void PutWord(std::vector<WORD> &v, WORD w) { v.push_back(w); }
 void PutStr(std::vector<WORD> &v, const wchar_t *s) { do { v.push_back(*s); } while (*s++); }
@@ -114,7 +117,7 @@ public:
 		DWORD style = DS_MODALFRAME | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME;
 		PutWord(m_tmpl, LOWORD(style)); PutWord(m_tmpl, HIWORD(style));
 		PutWord(m_tmpl, 0); PutWord(m_tmpl, 0);
-		PutWord(m_tmpl, 18);		// number of controls below
+		PutWord(m_tmpl, 20);		// number of controls below
 		PutWord(m_tmpl, 0); PutWord(m_tmpl, 0); PutWord(m_tmpl, 276); PutWord(m_tmpl, 214);
 		PutWord(m_tmpl, 0); PutWord(m_tmpl, 0);
 		PutStr(m_tmpl, L"ModView settings");
@@ -151,6 +154,13 @@ public:
 			L"The game's character menu lists a skin (model_<name>.skin) only when a menu picture (icon_<name>.jpg) sits next to it. "
 			L"With this on, every pk3 Mini-Studio saves gets a picture for each skin in it that has none, taken from the model in that skin.");
 		PutItem(m_tmpl, H | WS_TABSTOP | BS_AUTOCHECKBOX, 14, 92, 248, 12, IDC_V_ICONS, 0x0080, L"Add missing menu pictures when saving a pk3");
+		// "Toolbar" tab
+		PutItem(m_tmpl, H | SS_LEFT, 14, 28, 248, 66, IDC_B_INFO, 0x0082,
+			L"The Studio toolbar\r\n\r\n"
+			L"Icons take much less room than names; point at one to see its name. Drag the toolbar by the dots at its start to "
+			L"another edge of the window, or let it float. The same choices are in Studio > Studio toolbar, and when you right-click it. "
+			L"If not all buttons fit, use the arrows at its ends or the mouse wheel.");
+		PutItem(m_tmpl, H | WS_TABSTOP | BS_AUTOCHECKBOX, 14, 100, 248, 12, IDC_B_ICONS, 0x0080, L"Icons instead of names on the Studio toolbar");
 		PutItem(m_tmpl, C | WS_TABSTOP | WS_GROUP | BS_DEFPUSHBUTTON, 222, 194, 50, 14, IDOK, 0x0080, L"Close");
 	}
 
@@ -195,7 +205,8 @@ public:
 	{
 		CDialog::OnInitDialog();
 		CTabCtrl *pTab = (CTabCtrl *)GetDlgItem(IDC_X_TAB);
-		if (pTab) { pTab->InsertItem(0, "Extra"); pTab->InsertItem(1, "Skeleton"); pTab->InsertItem(2, "Saving"); }
+		if (pTab) { pTab->InsertItem(0, "Extra"); pTab->InsertItem(1, "Skeleton"); pTab->InsertItem(2, "Saving"); pTab->InsertItem(3, "Toolbar"); }
+		CheckDlgButton(IDC_B_ICONS, Studio_BarIcons() ? BST_CHECKED : BST_UNCHECKED);
 		CheckDlgButton(IDC_V_ICONS, MenuIcons_Enabled() ? BST_CHECKED : BST_UNCHECKED);
 		Refresh();
 		RefreshSkeleton();
@@ -217,6 +228,8 @@ public:
 		for (int i = 0; i < (int)(sizeof(skel) / sizeof(skel[0])); i++) if (GetDlgItem(skel[i])) GetDlgItem(skel[i])->ShowWindow(iTab == 1 ? SW_SHOW : SW_HIDE);
 		static const UINT saving[] = { IDC_V_INFO, IDC_V_ICONS };
 		for (int i = 0; i < 2; i++) if (GetDlgItem(saving[i])) GetDlgItem(saving[i])->ShowWindow(iTab == 2 ? SW_SHOW : SW_HIDE);
+		static const UINT bar[] = { IDC_B_INFO, IDC_B_ICONS };
+		for (int i = 0; i < 2; i++) if (GetDlgItem(bar[i])) GetDlgItem(bar[i])->ShowWindow(iTab == 3 ? SW_SHOW : SW_HIDE);
 	}
 
 	afx_msg void OnTabChange(NMHDR *, LRESULT *pResult)
@@ -275,6 +288,8 @@ public:
 	}
 
 	afx_msg void OnMenuIcons() { MenuIcons_SetEnabled(IsDlgButtonChecked(IDC_V_ICONS) != 0); }
+
+	afx_msg void OnBarIcons() { Studio_BarSetIcons(IsDlgButtonChecked(IDC_B_ICONS) != 0); }
 
 	afx_msg void OnSkelMode()
 	{
@@ -375,6 +390,7 @@ BEGIN_MESSAGE_MAP(CSettingsDlg, CDialog)
 	ON_BN_CLICKED(IDC_S_FALLBACK, OnSkelMode)
 	ON_BN_CLICKED(IDC_S_ALWAYS, OnSkelMode)
 	ON_BN_CLICKED(IDC_V_ICONS, OnMenuIcons)
+	ON_BN_CLICKED(IDC_B_ICONS, OnBarIcons)
 END_MESSAGE_MAP()
 
 }	// anonymous namespace

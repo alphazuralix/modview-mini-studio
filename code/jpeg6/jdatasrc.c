@@ -27,6 +27,7 @@ typedef struct {
   struct jpeg_source_mgr pub;	/* public fields */
 
   unsigned char *infile;		/* source stream */
+  unsigned char *inend;		/* one past its last byte */
   JOCTET * buffer;		/* start of buffer */
   boolean start_of_file;	/* have we gotten any data yet? */
 } my_source_mgr;
@@ -93,12 +94,22 @@ fill_input_buffer (j_decompress_ptr cinfo)
 {
   my_src_ptr src = (my_src_ptr) cinfo->src;
 
-  memcpy( src->buffer, src->infile, INPUT_BUF_SIZE );
+  size_t nbytes = src->inend - src->infile;
 
-  src->infile += INPUT_BUF_SIZE;
+  if (nbytes > INPUT_BUF_SIZE)
+    nbytes = INPUT_BUF_SIZE;
+  if (nbytes == 0) {
+    /* the file ends too early: a fake end-of-image marker, so what there is of the picture still shows */
+    src->buffer[0] = (JOCTET) 0xFF;
+    src->buffer[1] = (JOCTET) JPEG_EOI;
+    nbytes = 2;
+  } else {
+    memcpy( src->buffer, src->infile, nbytes );
+    src->infile += nbytes;
+  }
 
   src->pub.next_input_byte = src->buffer;
-  src->pub.bytes_in_buffer = INPUT_BUF_SIZE;
+  src->pub.bytes_in_buffer = nbytes;
   src->start_of_file = FALSE;
 
   return TRUE;
@@ -172,7 +183,7 @@ term_source (j_decompress_ptr cinfo)
  */
 
 GLOBAL void
-jpeg_stdio_src (j_decompress_ptr cinfo, unsigned char *infile)
+jpeg_stdio_src (j_decompress_ptr cinfo, unsigned char *infile, int length)
 {
   my_src_ptr src;
 
@@ -200,6 +211,7 @@ jpeg_stdio_src (j_decompress_ptr cinfo, unsigned char *infile)
   src->pub.resync_to_restart = jpeg_resync_to_restart; /* use default method */
   src->pub.term_source = term_source;
   src->infile = infile;
+  src->inend = infile + length;
   src->pub.bytes_in_buffer = 0; /* forces fill_input_buffer on first read */
   src->pub.next_input_byte = NULL; /* until buffer loaded */
 }

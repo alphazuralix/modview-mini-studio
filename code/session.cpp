@@ -13,6 +13,7 @@
 #include "recolor_ui.h"
 #include "skin_editor.h"
 #include "shader_editor.h"
+#include "animedit.h"
 #include "edit_common.h"
 #include "generic_stuff.h"
 #include "session.h"
@@ -24,6 +25,11 @@
 #define TIMER_SESSION_SAVE		0x5E56
 #define TIMER_SESSION_OFFER		0x5E57
 #define SESSION_SAVE_MS			(2 * 60 * 1000)
+
+bool WingClip_IsDirty(void);		// wingclip_ui.cpp
+bool WingClip_SaveNow(void);
+bool WingClip_GetWork(std::string &text, std::string &model);
+bool WingClip_RestoreWork(const std::string &text);
 
 static HWND			s_hMain = NULL;
 static std::string	s_strRoot;			// ...\ModView_session\ (with the slash)
@@ -89,8 +95,8 @@ static bool ReadText(const std::string &path, std::string &out)
 
 static void DeleteFolder(const std::string &dir)	// dir ends with a slash; only the files the auto-save writes
 {
-	static const char *names[] = { "info.ini", "layers.mvrecolor", "skin.txt", "shader.txt",
-								   "info.ini.tmp", "layers.mvrecolor.tmp", "skin.txt.tmp", "shader.txt.tmp" };
+	static const char *names[] = { "info.ini", "layers.mvrecolor", "skin.txt", "shader.txt", "anim.msanim", "wings.txt",
+								   "info.ini.tmp", "layers.mvrecolor.tmp", "skin.txt.tmp", "shader.txt.tmp", "anim.msanim.tmp", "wings.txt.tmp" };
 	for (int i = 0; i < (int)(sizeof(names) / sizeof(names[0])); i++) ::DeleteFileA((dir + names[i]).c_str());
 	::RemoveDirectoryA(dir.c_str());
 }
@@ -138,13 +144,18 @@ void Session_WriteNow(void)
 	std::string skinFile, skinText;
 	bool bSkin = SkinEditor_GetWork(skinFile, skinText);
 	bool bShader = ShaderEditor_IsDirty();
-	if (!bLayers && !bSkin && !bShader) { ClearOwn(); return; }
+	std::string anim, animModel;
+	bool bAnim = AnimEdit_GetWork(anim, animModel);
+	std::string wings, wingModel;
+	bool bWings = WingClip_GetWork(wings, wingModel);
+	if (!bLayers && !bSkin && !bShader && !bAnim && !bWings) { ClearOwn(); return; }
 
 	std::string layers = bLayers ? Recolor_LayersText() : std::string();
 	std::string shader = bShader ? ShaderEditor_Text() : std::string();
-	std::string model = ModelPath();
+	std::string model = bAnim && !bLayers && !bSkin ? animModel : ModelPath();		// the keys belong to the model the editor was opened for
+	if (bWings && !bLayers && !bSkin && !bAnim) model = wingModel;
 
-	std::string all = model + "\x01" + layers + "\x01" + skinFile + "\x01" + skinText + "\x01" + shader;
+	std::string all = model + "\x01" + layers + "\x01" + skinFile + "\x01" + skinText + "\x01" + shader + "\x01" + anim + "\x01" + wings;
 	if (all == s_strLastWritten) return;
 
 	std::string dir = OwnDir();
@@ -155,6 +166,8 @@ void Session_WriteNow(void)
 	if (bLayers) ok = WriteText(dir + "layers.mvrecolor", layers) && ok; else ::DeleteFileA((dir + "layers.mvrecolor").c_str());
 	if (bSkin)   ok = WriteText(dir + "skin.txt", skinText) && ok;       else ::DeleteFileA((dir + "skin.txt").c_str());
 	if (bShader) ok = WriteText(dir + "shader.txt", shader) && ok;       else ::DeleteFileA((dir + "shader.txt").c_str());
+	if (bAnim)   ok = WriteText(dir + "anim.msanim", anim) && ok;        else ::DeleteFileA((dir + "anim.msanim").c_str());
+	if (bWings)  ok = WriteText(dir + "wings.txt", wings) && ok;         else ::DeleteFileA((dir + "wings.txt").c_str());
 
 	char when[64];
 	time_t now = time(NULL);
@@ -166,6 +179,8 @@ void Session_WriteNow(void)
 	info += "layers=" + std::to_string((long long)(bLayers ? RecolorLayers_Count() : 0)) + "\r\n";
 	info += "skinfile=" + (bSkin ? skinFile : std::string()) + "\r\n";
 	info += std::string("shader=") + (bShader ? "1" : "0") + "\r\n";
+	info += std::string("anim=") + (bAnim ? "1" : "0") + "\r\n";
+	info += std::string("wings=") + (bWings ? "1" : "0") + "\r\n";
 	ok = WriteText(dir + "info.ini", info) && ok;		// written last: a folder without it is never offered
 
 	if (ok) s_strLastWritten = all;
@@ -178,7 +193,8 @@ bool Session_ConfirmClose(CWnd *pMainWnd)
 	bool bLayers = Recolor_IsDirty();
 	bool bSkin = SkinEditor_IsDirty();
 	bool bShader = ShaderEditor_IsDirty();
-	if (!bLayers && !bSkin && !bShader) { ClearOwn(); return true; }
+	bool bAnim = AnimEdit_IsDirty(), bWings = WingClip_IsDirty();
+	if (!bLayers && !bSkin && !bShader && !bAnim && !bWings) { ClearOwn(); return true; }
 
 	std::string list;
 	if (bLayers) list += "  - recolor layers (" + std::to_string((long long)RecolorLayers_Count()) + "), saved as a layers file\n";
@@ -189,6 +205,8 @@ bool Session_ConfirmClose(CWnd *pMainWnd)
 		list += "  - skin editor changes to " + f + "\n";
 	}
 	if (bShader) list += "  - shader editor text\n";
+	if (bAnim) list += "  - animation editor keys, saved as a .msanim file\n";
+	if (bWings) list += "  - the wings in the Wing Clipper, saved as a new character\n";
 
 	std::string q = "Some of your work is not saved yet:\n\n" + list +
 					"\nYES = save it now (you pick where, one item at a time)\n"
@@ -202,6 +220,8 @@ bool Session_ConfirmClose(CWnd *pMainWnd)
 		if (bShader && !ShaderEditor_SaveNow()) psStopped = "the shader text";
 		else if (bSkin && !SkinEditor_SaveNow()) psStopped = "the skin changes";
 		else if (bLayers && !RecolorUI_SaveLayersNow()) psStopped = "the recolor layers";
+		else if (bAnim && !AnimEdit_SaveNow()) psStopped = "the animation keys";
+		else if (bWings && !WingClip_SaveNow()) psStopped = "the wings";
 		if (psStopped)
 		{
 			::MessageBox(pMainWnd ? pMainWnd->GetSafeHwnd() : NULL,
@@ -248,7 +268,7 @@ struct KeptWork_t
 	std::string dir, model, when, skinFile;
 	long long	stamp;
 	int			layers;
-	bool		shader;
+	bool		shader, anim, wings;
 };
 
 static bool FindKeptWork(KeptWork_t &out)
@@ -277,6 +297,8 @@ static bool FindKeptWork(KeptWork_t &out)
 		::GetPrivateProfileStringA("Session", "stamp", "0", b, sizeof(b), ini.c_str());		k.stamp = _atoi64(b);
 		k.layers = ::GetPrivateProfileIntA("Session", "layers", 0, ini.c_str());
 		k.shader = ::GetPrivateProfileIntA("Session", "shader", 0, ini.c_str()) != 0;
+		k.anim = ::GetPrivateProfileIntA("Session", "anim", 0, ini.c_str()) != 0;
+		k.wings = ::GetPrivateProfileIntA("Session", "wings", 0, ini.c_str()) != 0;
 		if (!bFound || k.stamp > out.stamp) { out = k; bFound = true; }
 	}
 	while (::FindNextFileA(h, &fd));
@@ -293,6 +315,8 @@ static void OfferKeptWork(void)
 	if (k.layers > 0) list += "  - recolor layers (" + std::to_string((long long)k.layers) + ")\n";
 	if (!k.skinFile.empty()) list += "  - skin editor changes to " + k.skinFile + "\n";
 	if (k.shader) list += "  - shader editor text\n";
+	if (k.anim) list += "  - animation editor keys\n";
+	if (k.wings) list += "  - the wings in the Wing Clipper\n";
 	if (list.empty()) { DeleteFolder(k.dir); return; }
 
 	std::string q = "ModView did not close normally last time (" + k.when + "). It may have crashed, been ended, or Windows shut down.\n\n"
@@ -328,6 +352,16 @@ static void OfferKeptWork(void)
 	{
 		std::string t;
 		if (!ReadText(k.dir + "shader.txt", t) || !ShaderEditor_RestoreText(t)) failed += "  - the shader text\n";
+	}
+	if (k.anim)
+	{
+		std::string t;
+		if (!ReadText(k.dir + "anim.msanim", t) || !AnimEdit_RestoreWork(t)) failed += "  - the animation keys\n";
+	}
+	if (k.wings)		// last: from here on the model on screen is the one with wings
+	{
+		std::string t;
+		if (!ReadText(k.dir + "wings.txt", t) || !WingClip_RestoreWork(t)) failed += "  - the wings\n";
 	}
 	if (!failed.empty())
 	{

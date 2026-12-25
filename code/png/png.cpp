@@ -89,6 +89,11 @@ bool PNG_HandleIHDR(const byte *data, png_image_t *image)
 		png_error = PNG_ERROR_TOO_SMALL;
 		return(false);
 	}
+	if(image->width > 8192 || image->height > 8192)
+	{
+		png_error = PNG_ERROR_MEMORY;
+		return(false);
+	}
 	// Check for non power of two size
 	if(image->width & (image->width - 1))
 	{
@@ -482,7 +487,9 @@ bool PNG_Load(const byte *data, ulong datasize, png_image_t *image)
 
 	png_error = PNG_ERROR_OK;
 
-	if(memcmp(data, png_signature, sizeof(png_signature)))
+	image->data = NULL;		// freed below if anything goes wrong
+	const byte *end = data + datasize;
+	if(datasize < sizeof(png_signature) || memcmp(data, png_signature, sizeof(png_signature)))
 	{
 		png_error = PNG_ERROR_NOSIG;
 		return(false);
@@ -496,6 +503,18 @@ bool PNG_Load(const byte *data, ulong datasize, png_image_t *image)
 	moredata = true;
 	while(moredata)
 	{
+		// a file that is cut short: no room for a chunk's length, type and checksum, or for what it says it holds
+		if(end - data < 12 || BigLong(*(ulong *)data) > (ulong)(end - data) - 12)
+		{
+			if(image->data)
+			{
+				ri.Free(image->data);
+				image->data = NULL;
+			}
+			ri.Free(workspace);
+			png_error = PNG_ERROR_FAILED_CRC;
+			return(false);
+		}
 		length = BigLong(*(ulong *)data);
 		data += sizeof(ulong);
 
@@ -522,8 +541,11 @@ bool PNG_Load(const byte *data, ulong datasize, png_image_t *image)
 		switch(type)
 		{
 		case PNG_IHDR:
-			if(!PNG_HandleIHDR(data, image))
+			if(length < sizeof(png_ihdr_t) || image->data || !PNG_HandleIHDR(data, image))
 			{
+				if(image->data) ri.Free(image->data);
+				image->data = NULL;
+				if(png_error == PNG_ERROR_OK) png_error = PNG_ERROR_FAILED_CRC;
 				ri.Free(workspace);
 				return(false);
 			}
@@ -543,6 +565,12 @@ bool PNG_Load(const byte *data, ulong datasize, png_image_t *image)
 			totallength += length;
 			break;
 		case PNG_IEND:
+			if(!image->data)
+			{
+				ri.Free(workspace);
+				png_error = PNG_ERROR_FAILED_CRC;
+				return(false);
+			}
 			if(!PNG_Unpack(workspace, totallength, image))
 			{
 				ri.Free(workspace);
@@ -808,6 +836,7 @@ bool LoadPNG32 (const char *name, byte **pixels, int *width, int *height, int *b
 	*pixels = NULL;
 	if(!PNG_Load(buffer, nLen, &png_image))
 	{
+		ri.FS_FreeFile(buffer);
 		Com_Printf ("Error parsing %s: %s\n", name, PNG_GetError());
 		return(false);
 	}

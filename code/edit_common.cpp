@@ -482,7 +482,7 @@ int Bundle_CompleteForSkins(FileBundle_t &files, std::string &strSummary, size_t
 	for (size_t i = before; i < files.size() && i < before + 12; i++) list += "   " + files[i].first + "\n";
 	if (files.size() > before + 12) list += "   ...\n";
 	char b[200];
-	sprintf(b, "%d file(s) from %s, %.1f MB", n, s_strModPk3.empty() ? "the mod's loose files" : s_strModPk3.c_str(), uBytes / (1024.0 * 1024.0));
+	sprintf(b, "%d file(s) from %.120s, %.1f MB", n, s_strModPk3.empty() ? "the mod's loose files" : s_strModPk3.c_str(), uBytes / (1024.0 * 1024.0));
 	strSummary = std::string(b) + ":\n" + list;
 	if (!fromGame.empty()) { sprintf(b, "%d file(s) it uses come with the game itself and are not copied.\n", (int)fromGame.size()); strSummary += b; }
 	if (!fromOther.empty())
@@ -610,11 +610,7 @@ bool Bundle_Save(CWnd *pParent, const char *psDefaultPk3Name, const FileBundle_t
 	{
 		std::string full = base + files[i].first;
 		MakeDirs(full);
-		FILE *f = fopen(full.c_str(), "wb");
-		if (!f) { report = "Could not write " + full; return false; }
-		bool ok = files[i].second.empty() || fwrite(files[i].second.data(), 1, files[i].second.size(), f) == files[i].second.size();
-		fclose(f);
-		if (!ok) { report = "Writing failed (disk full?): " + full; return false; }
+		if (!File_WriteSafe(full.c_str(), files[i].second.data(), files[i].second.size())) { report = "Could not write " + full + "\n(no permission, or the disk is full)"; return false; }
 	}
 	report = std::string("Saved as loose files under ") + base + "\n\n" + list;
 	return true;
@@ -737,7 +733,7 @@ bool Icon_RenderJPG(int iSize, std::string &jpg)
 #include <gdiplus.h>
 #pragma comment(lib, "gdiplus.lib")
 
-static bool GdiPlusReady(void)
+bool GdiPlus_Ready(void)
 {
 	static int s_state = 0;		// 0 not tried, 1 ok, -1 failed
 	if (s_state == 0)
@@ -771,11 +767,46 @@ static bool EncoderFor(const wchar_t *mime, CLSID &clsid)
 	return false;
 }
 
+bool Jpg_DecodeWindows(const unsigned char *data, int len, unsigned char **pic, int *width, int *height)
+{
+	*pic = NULL;
+	if (!data || len <= 0 || !GdiPlus_Ready()) return false;
+	HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, len);
+	if (!mem) return false;
+	void *p = GlobalLock(mem);
+	if (!p) { GlobalFree(mem); return false; }
+	memcpy(p, data, len);
+	GlobalUnlock(mem);
+	IStream *stream = NULL;
+	if (FAILED(CreateStreamOnHGlobal(mem, TRUE, &stream))) { GlobalFree(mem); return false; }
+	{
+		Gdiplus::Bitmap bmp(stream);		// has to be gone before the stream is
+		int w = (int)bmp.GetWidth(), h = (int)bmp.GetHeight();
+		Gdiplus::BitmapData bd;
+		Gdiplus::Rect r(0, 0, w, h);
+		if (bmp.GetLastStatus() == Gdiplus::Ok && w > 0 && h > 0 && (__int64)w * h <= 8192 * 8192
+			&& bmp.LockBits(&r, Gdiplus::ImageLockModeRead, PixelFormat32bppARGB, &bd) == Gdiplus::Ok)
+		{
+			unsigned char *out = (unsigned char *)malloc((size_t)w * h * 4);
+			for (int y = 0; out && y < h; y++)
+			{
+				const unsigned char *s = (const unsigned char *)bd.Scan0 + y * bd.Stride;
+				unsigned char *d = out + (size_t)y * w * 4;
+				for (int x = 0; x < w; x++, s += 4, d += 4) { d[0] = s[2]; d[1] = s[1]; d[2] = s[0]; d[3] = 255; }
+			}
+			bmp.UnlockBits(&bd);
+			if (out) { *pic = out; *width = w; *height = h; }
+		}
+	}
+	stream->Release();
+	return *pic != NULL;
+}
+
 // PNG with alpha, through GDI+
 std::string Png_FromRGBA(const std::vector<unsigned char> &rgba, int w, int h)
 {
 	std::string result;
-	if (w <= 0 || h <= 0 || (int)rgba.size() < w * h * 4 || !GdiPlusReady()) return result;
+	if (w <= 0 || h <= 0 || (int)rgba.size() < w * h * 4 || !GdiPlus_Ready()) return result;
 	CLSID clsid;
 	if (!EncoderFor(L"image/png", clsid)) return result;
 	Gdiplus::Bitmap bmp(w, h, PixelFormat32bppARGB);
@@ -808,7 +839,7 @@ std::string Png_FromRGBA(const std::vector<unsigned char> &rgba, int w, int h)
 std::string Jpg_FromRGBA(const std::vector<unsigned char> &rgba, int w, int h, int iQuality)
 {
 	std::string result;
-	if (w <= 0 || h <= 0 || (int)rgba.size() < w * h * 4 || !GdiPlusReady()) return result;
+	if (w <= 0 || h <= 0 || (int)rgba.size() < w * h * 4 || !GdiPlus_Ready()) return result;
 	CLSID clsid;
 	if (!JpegEncoder(clsid)) return result;
 	{

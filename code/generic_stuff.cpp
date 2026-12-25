@@ -23,13 +23,16 @@ bool		g_bLogDebug = false;	// enabled by "-log" command-line flag; see generic_s
 //	(ie by loading an EF model over an SOF model) which could mean that we're in a different dir, and so
 //	should lose all cached textures etc...
 //
+// text into a fixed-size buffer, cut off if it is too long (names come from skins, shaders and .cfg files: any length)
+template <size_t N> static void CopyText(char (&sDest)[N], LPCSTR psSrc) { strncpy(sDest,psSrc,N); sDest[N-1]='\0'; }
+
 bool bXMenPathHack = false;
 bool bQ3RulesApply = true;
 static bool SetQdirFromPath2( const char *path, const char *psBaseDir );
 void SetQdirFromPath( const char *path )
 {
 	char		prevQdir[1024];
-	strcpy(prevQdir,qdir);
+	CopyText(prevQdir,qdir);
 
 	bXMenPathHack = false;	// MUST be here
 
@@ -67,7 +70,7 @@ static bool SetQdirFromPath2( const char *path, const char *psBaseDir )
 //		bDone = true;
 
 		char	temp[1024];
-		strcpy(temp,path);
+		CopyText(temp,path);
 		path = temp;
 		const char	*c;
 		const char *sep;
@@ -270,7 +273,7 @@ char *Filename_WithoutPath(LPCSTR psFilename)
 			p=psFilename;
 	}
 
-	strcpy(sString,p);
+	CopyText(sString,p);
 */
 
 	LPCSTR psCopyPos = psFilename;
@@ -282,7 +285,7 @@ char *Filename_WithoutPath(LPCSTR psFilename)
 		psFilename++;
 	}
 
-	strcpy(sString,psCopyPos);
+	CopyText(sString,psCopyPos);
 
 	return sString;
 
@@ -295,7 +298,7 @@ char *Filename_WithoutExt(LPCSTR psFilename)
 {
 	static char sString[MAX_PATH];
 
-	strcpy(sString,psFilename);
+	CopyText(sString,psFilename);
 
 	char *p = strrchr(sString,'.');		
 	char *p2= strrchr(sString,'\\');
@@ -320,7 +323,7 @@ char *Filename_PathOnly(LPCSTR psFilename)
 {
 	static char sString[MAX_PATH];
 
-	strcpy(sString,psFilename);	
+	CopyText(sString,psFilename);	
 	
 //	for (int i=0; i<strlen(sString); i++)
 //	{
@@ -349,7 +352,7 @@ char *Filename_ExtOnly(LPCSTR psFilename)
 	if (!p)
 		p=psFilename;
 
-	strcpy(sString,p);
+	CopyText(sString,p);
 
 	return sString;
 
@@ -365,7 +368,8 @@ char *String_EnsureMinLength(LPCSTR psString, int iMinLength)
 
 	i=(i+1)&7;
 
-	strcpy(sString[i],psString);
+	CopyText(sString[i],psString);
+	if (iMinLength > (int)sizeof(sString[0])-1) iMinLength = sizeof(sString[0])-1;
 
 	// a bit slow and lazy, but who cares?...
 	//
@@ -383,7 +387,7 @@ char *String_ToLower(LPCSTR psString)
 {
 	static char sString[MAX_PATH];
 
-	strcpy(sString,psString);
+	CopyText(sString,psString);
 	return _strlwr(sString);	
 
 }
@@ -394,7 +398,7 @@ char *String_ToUpper(LPCSTR psString)
 {
 	static char sString[MAX_PATH];
 
-	strcpy(sString,psString);
+	CopyText(sString,psString);
 	return _strupr(sString);	
 
 }
@@ -403,7 +407,7 @@ char *String_ForwardSlash(LPCSTR psString)
 {
 	static char sString[MAX_PATH];
 
-	strcpy(sString,psString);
+	CopyText(sString,psString);
 
 	char *p;
 	while ( (p=strchr(sString,'\\')) != NULL)
@@ -565,6 +569,17 @@ extern void Gallery_AddError	(LPCSTR psText);
 extern void Gallery_AddInfo		(LPCSTR psText);
 extern void Gallery_AddWarning	(LPCSTR psText);
 
+// A box lets the window behind it redraw. If drawing then finds the same problem again, that would open a second box on top
+// of the first, and so on until the program runs out of memory: while one is up, further ones only go to the debug output.
+static int s_iBoxesUp = 0;
+struct BoxUp_t { BoxUp_t() { s_iBoxesUp++; } ~BoxUp_t() { s_iBoxesUp--; } };
+static bool BoxAlreadyUp(LPCSTR psText)
+{
+	if (!s_iBoxesUp) return false;
+	OutputDebugString(psText); OutputDebugString("\n");
+	return true;
+}
+
 void ErrorBox(const char *sString)
 {
 	if (Gallery_Active())
@@ -574,8 +589,9 @@ void ErrorBox(const char *sString)
 		return;
 	}
 
-	if (!gbErrorBox_Inhibit)
+	if (!gbErrorBox_Inhibit && !BoxAlreadyUp(sString))
 	{
+		BoxUp_t up;
 		MessageBox( NULL, sString, "Error",		MB_OK|MB_ICONERROR|MB_TASKMODAL );		
 	}
 
@@ -590,6 +606,8 @@ void InfoBox(const char *sString)
 		return;
 	}
 
+	if (BoxAlreadyUp(sString)) return;
+	BoxUp_t up;
 	MessageBox( NULL, sString, "Info",		MB_OK|MB_ICONINFORMATION|MB_TASKMODAL );		
 }
 void WarningBox(const char *sString)
@@ -601,6 +619,8 @@ void WarningBox(const char *sString)
 		return;
 	}
 
+	if (BoxAlreadyUp(sString)) return;
+	BoxUp_t up;
 	MessageBox( NULL, sString, "Warning",	MB_OK|MB_ICONWARNING|MB_TASKMODAL );
 }
 
@@ -618,6 +638,8 @@ bool GetYesNo(const char *psQuery)
 
 	//#define GetYesNo(psQuery)	(!!(MessageBox(AppVars.hWnd,psQuery,"Query",MB_YESNO|MB_ICONWARNING|MB_TASKMODAL)==IDYES))
 	#define _GetYesNo(psQuery)	(!!(AfxMessageBox(psQuery,						MB_YESNO|MB_ICONWARNING|MB_TASKMODAL)==IDYES))
+	if (BoxAlreadyUp(psQuery)) return false;
+	BoxUp_t up;
 	return _GetYesNo(psQuery);
 }
 
@@ -653,18 +675,24 @@ int LoadFile (LPCSTR psPathedFilename, void **bufferptr, int bReportErrors)
 	int    length;
 	void    *buffer;
 
+	*bufferptr = NULL;	// callers look at this, not at the -1
+
 	std::string strSkel;
 	if (Skeleton_Redirect(psPathedFilename, strSkel)) psPathedFilename = strSkel.c_str();
 	f = fopen(psPathedFilename,"rb");
 	if (f)
 	{
 		length = filesize(f);	
-		buffer = malloc (length+1);
-		((char *)buffer)[length] = 0;
-		int lread = fread (buffer,1,length, f);	
+		buffer = length >= 0 ? malloc (length+1) : NULL;
+		int lread = -1;
+		if (buffer)
+		{
+			((char *)buffer)[length] = 0;
+			lread = fread (buffer,1,length, f);
+		}
 		fclose (f);
 
-		if (lread==length)
+		if (buffer && lread==length)
 		{	
 			*bufferptr = buffer;
 			return length;
@@ -686,6 +714,21 @@ int LoadFile (LPCSTR psPathedFilename, void **bufferptr, int bReportErrors)
 		ErrorBox(va("Error reading file %s!",psPathedFilename));
 	}
 	return -1;
+}
+
+
+// Writes to "<path>.tmp" and only puts it in place once it is complete, so a full disk or a crash half-way never
+// destroys the file that was there before.
+bool File_WriteSafe(LPCSTR psPath, const void *pData, size_t iSize)
+{
+	std::string sTmp = std::string(psPath) + ".tmp";
+	FILE *f = fopen(sTmp.c_str(),"wb");
+	if (!f) return false;
+	bool bOk = !iSize || fwrite(pData, 1, iSize, f) == iSize;
+	bOk = fclose(f) == 0 && bOk;
+	if (bOk) bOk = ::MoveFileExA(sTmp.c_str(), psPath, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+	if (!bOk) ::DeleteFileA(sTmp.c_str());
+	return bOk;
 }
 
 
@@ -840,9 +883,9 @@ bool SendFileToNotepad(LPCSTR psFilename)
 {
 	bool bReturn = false;
 
-	char sExecString[MAX_PATH];
+	char sExecString[MAX_PATH*2];
 
-	sprintf(sExecString,"notepad %s",psFilename);
+	if (_snprintf_s(sExecString,sizeof(sExecString),_TRUNCATE,"notepad %s",psFilename) < 0) return false;
 
 	if (WinExec(sExecString,	//  LPCSTR lpCmdLine,  // address of command line
 				SW_SHOWNORMAL	//  UINT uCmdShow      // window style for new application

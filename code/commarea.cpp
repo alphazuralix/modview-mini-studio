@@ -225,7 +225,7 @@ LPCSTR CommArea_ClientInitOnceOnly(void)
 			{
 				if (gpMappedCommArea->iSize != sizeof(*gpMappedCommArea))
 				{
-					sprintf(sError,"CommArea struct size mismatch, found %d but expected %d!",gpMappedCommArea->iSize, sizeof(*gpMappedCommArea));
+					sprintf(sError,"CommArea struct size mismatch, found %d but expected %d!",gpMappedCommArea->iSize, (int)sizeof(*gpMappedCommArea));
 					psError = sError;
 				}
 				else

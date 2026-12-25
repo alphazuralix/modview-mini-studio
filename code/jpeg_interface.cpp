@@ -9,6 +9,8 @@
 #include "jpeg_interface.h"
 
 #include "jpeg6\jpeglib.h"
+#include "jpeg6\jerror.h"
+#include "edit_common.h"
 
 void LoadJPG( const char *filename, unsigned char **pic, int *width, int *height ) 
 {	
@@ -83,7 +85,7 @@ void LoadJPG( const char *filename, unsigned char **pic, int *width, int *height
 
 	  /* Step 2: specify data source (eg, a file) */
 
-	  jpeg_stdio_src(&cinfo, fbuffer);
+	  jpeg_stdio_src(&cinfo, fbuffer, iBytesRead);
 
 	  /* Step 3: read file parameters with jpeg_read_header() */
 
@@ -121,7 +123,8 @@ void LoadJPG( const char *filename, unsigned char **pic, int *width, int *height
 		  WarningBox(va("JPG %s is unsupported color depth (%d)", filename, cinfo.output_components));
 	  }
 
-	  out = (byte *) malloc(cinfo.output_width*cinfo.output_height*4);
+	  out = (unsigned __int64)cinfo.output_width*cinfo.output_height > 8192*8192 ? NULL : (byte *) malloc(cinfo.output_width*cinfo.output_height*4);
+	  if (!out) throw (LPCSTR) "the picture is too big";
 
 	  *pic = out;
 	  *width = cinfo.output_width;
@@ -189,7 +192,9 @@ void LoadJPG( const char *filename, unsigned char **pic, int *width, int *height
 
 	catch(LPCSTR psMessage)
 	{	
-		ErrorBox(va("JPEG read error: %s",psMessage));
+		// the message is read before anything else is called: it lives in the library's own stack frame
+		CString strMessage(va("JPEG read error in %s: %s",filename,psMessage));
+		bool bOtherKind = jerr.msg_code == JERR_NOT_COMPILED;	// a healthy file of a kind this library was built without
 		jpeg_destroy_decompress(&cinfo);
 //		bReturn = false;
 		if (*pic)
@@ -197,6 +202,7 @@ void LoadJPG( const char *filename, unsigned char **pic, int *width, int *height
 			free(*pic);
 			*pic = NULL;
 		}
+		if (!bOtherKind || !Jpg_DecodeWindows(fbuffer, iBytesRead, pic, width, height)) ErrorBox(strMessage);
 	}
 
 
@@ -242,7 +248,7 @@ void LoadJPG_FromMemory( const unsigned char *src, int srcLen, unsigned char **p
 	try {
 		cinfo.err = jpeg_std_error(&jerr);
 		jpeg_create_decompress(&cinfo);
-		jpeg_stdio_src(&cinfo, fbuffer);
+		jpeg_stdio_src(&cinfo, fbuffer, srcLen);
 		(void) jpeg_read_header(&cinfo, TRUE);
 		(void) jpeg_start_decompress(&cinfo);
 

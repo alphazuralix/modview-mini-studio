@@ -3492,14 +3492,14 @@ static void ModelDraw_InfoText_Header(void)
 	strcpy(TextData.sString,"");
 	if (pContainer->SkinSets.size())
 	{
-		sprintf(TextData.sString,"Skin File: '%s'       Ethnic version: '%s'",
+		sprintf(TextData.sString,"Skin File: '%.400s'       Ethnic version: '%.400s'",
 											pContainer->strCurrentSkinFile.c_str(),
 																	pContainer->strCurrentSkinEthnic.c_str()
 				);
 	}
 	if (pContainer->OldSkinSets.size())
 	{
-		sprintf(TextData.sString,"Skin File: '%s'",pContainer->strCurrentSkinFile.c_str());
+		sprintf(TextData.sString,"Skin File: '%.400s'",pContainer->strCurrentSkinFile.c_str());
 	}
 	if (strlen(TextData.sString))
 	{
@@ -3807,11 +3807,16 @@ static void ModelList_Render_Actual(int iWindowWidth, int iWindowHeight)
 bool gbInRenderer = false;
 void ModelList_Render(int iWindowWidth, int iWindowHeight)
 {
+	// A message box shown while drawing (a texture that can't be read) lets the window redraw behind it. A second drawing
+	// inside the unfinished one replaces its list of surfaces, and the first one crashes when it goes on.
+	if (gbInRenderer) return;
+
 	Recolor_FrameTick();	// notices skin/model changes so recolor layers follow them
 
-	gbInRenderer = true;
+	{
+		struct InRenderer_t { InRenderer_t() { gbInRenderer = true; } ~InRenderer_t() { gbInRenderer = false; } } inside;
 		ModelList_Render_Actual(iWindowWidth, iWindowHeight);
-	gbInRenderer = false;
+	}
 
 	// Shader stages lazy-load their textures during rendering. Any texture
 	// that couldn't be opened is now reported here, once per batch, outside

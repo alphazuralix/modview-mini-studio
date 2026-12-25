@@ -212,6 +212,7 @@ public:
 	afx_msg void OnEnterSizeMove();
 	afx_msg void OnExitSizeMove();
 	afx_msg void OnHelpCheckForUpdates();
+	afx_msg void OnHelpOtherBits();
 	afx_msg LRESULT OnUpdaterAvailable(WPARAM wParam, LPARAM lParam);
 };
 

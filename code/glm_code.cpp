@@ -49,7 +49,7 @@ static void GLMModel_BuildDefaultGLA()
 			// write out bone hierarchy...
 			//
 			mdxaSkelOffsets_t * pSkelOffsets = (mdxaSkelOffsets_t *) at;
-			at += (int)( &((mdxaSkelOffsets_t *)0)->offsets[ pMDXAHeader->numBones ] );
+			at += (int)(size_t)( &((mdxaSkelOffsets_t *)0)->offsets[ pMDXAHeader->numBones ] );
 			
 			pMDXAHeader->ofsSkel = at - (byte *) pMDXAHeader; 
 			for (int iSkelIndex = 0; iSkelIndex < pMDXAHeader->numBones; iSkelIndex++)
@@ -78,7 +78,7 @@ static void GLMModel_BuildDefaultGLA()
 
 						pSkel->numChildren	=	0;	// inherently, when doing MD3 to G2 files
 
-				int iThisSkelSize = (int)( &((mdxaSkel_t *)0)->children[ pSkel->numChildren ] );
+				int iThisSkelSize = (int)(size_t)( &((mdxaSkel_t *)0)->children[ pSkel->numChildren ] );
 
 				at += iThisSkelSize;
 			}
@@ -86,7 +86,7 @@ static void GLMModel_BuildDefaultGLA()
 			// write out frames...
 			//			
 			pMDXAHeader->ofsFrames = at - (byte *) pMDXAHeader;			
-//			int iFrameSize = (int)( &((mdxaFrame_t *)0)->boneIndexes[ pMDXAHeader->numBones ] );
+//			int iFrameSize = (int)(size_t)( &((mdxaFrame_t *)0)->boneIndexes[ pMDXAHeader->numBones ] );
 			byte *pIndexes = (byte*) at;
 
 			int iTotalBonePoolIndexBytes = pMDXAHeader->numFrames * pMDXAHeader->numBones * 3;
@@ -126,7 +126,8 @@ static void GLMModel_BuildDefaultGLA()
 			pMDXAHeader->ofsEnd = at - (byte *) pMDXAHeader;		
 		}
 
-		realloc(gpvDefaultGLA, pMDXAHeader->ofsEnd);
+		void *pvSmaller = realloc(gpvDefaultGLA, pMDXAHeader->ofsEnd);	// may move it
+		if (pvSmaller) gpvDefaultGLA = pvSmaller;
 
 /*		FILE *fhHandle = fopen("c:\\default.gla","wb");
 		if (fhHandle)

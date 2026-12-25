@@ -2,7 +2,7 @@
 
 > **Built on [ModView by Milamber0](https://github.com/Milamber0/ModView).** His ModView 3 is the base of this project: all of its rendering (shaders, glow, sabers, effects) is still in here. Mini-Studio has since grown past a model viewer into a small studio for skins and colors. **If you want the standard ModView, get it from [Milamber0/ModView](https://github.com/Milamber0/ModView).**
 
-A model viewer and skin workshop for **Star Wars Jedi Knight II: Jedi Outcast** and **Jedi Academy** (`.glm` / `.gla` Ghoul 2 models). On top of what ModView does, it adds:
+A **64-bit** model viewer and skin workshop for **Star Wars Jedi Knight II: Jedi Outcast** and **Jedi Academy** (`.glm` / `.gla` Ghoul 2 models). On top of what ModView does, it adds:
 
 1. **It reads straight out of `.pk3` files.** No more unpacking assets0-3.pk3 (or any skin/model pack) before you can look at something.
 2. **It can recolor models.** Pick a part of a model, change its colors with Photoshop-style layers, watch it change live, and export the result as a ready-to-use skin pack. The model itself is never touched, only its textures.
@@ -19,7 +19,7 @@ ModView itself grew out of Raven Software's original tool (Ste Cork, with Mike C
 
 ## Quick start
 
-1. Download the zip from the [Releases page](../../releases) and unpack it anywhere. `ModViewMiniStudio.exe` is the whole program, nothing to install.
+1. Download the `windows-x64` zip from the [Releases page](../../releases) and unpack it anywhere. `ModViewMiniStudio.exe` is the whole program, nothing to install. Mini-Studio is a 64-bit program; a 32-bit version (`windows-x86`) is there for a 32-bit Windows, for Wine, or if you prefer it.
 2. Start it and choose **File > Open from pk3...**.
 3. Point the box at your game's `base` folder (for example `...\Jedi Academy\GameData\base`) to list every model in its pk3s, with a filter box. Or point it at **any other folder with pk3s in it** (a downloads or mods folder): only the models in that folder's pk3s are listed, and the shared files they need (skeleton, stock shaders and textures) still come from the game's `base`, which is found next to that folder or asked for once.
 4. Double-click a model. Its skins, shaders and textures are read from the pk3s too.
@@ -161,6 +161,8 @@ You get a summary of what will be renamed before anything is written. Afterwards
 - Sliders for size, height, distance to the back, the gap between them, lean and fold; and for the beat: speed, up and down, forward and back, soft tips. **Run** plays the run animation so you can watch it.
 - **Save as a new character...** writes a new pk3. The original character is not changed.
 
+The [tutorial](TUTORIAL.md#11-wing-clipper-flapping-wings) goes through it step by step, with an example wing to download.
+
 Good to know: the beat is part of the character's own copy of the skeleton, so it plays while running, walking and fighting. Standing poses are only two frames long, so there the wings just ripple. Other players see the wings only if they have the pk3 too. Only use wing models you are allowed to use.
 
 ### Animation editor
@@ -175,7 +177,13 @@ Limits: it changes the poses of existing animations, it can't add new ones or ch
 ## The Studio pane and toolbar
 The tools (layers, texture view, skin editor, shader editor, Frankenlab, Wing Clipper, animation editor) open as **tabs in the Studio pane** on the right of the main window. Drag the bar on its left edge to make it wider or narrower. **Pop out** turns the current tool into a window of its own (for a second screen, say), **Close** closes it. **Studio > Open the tools in the Studio pane** switches this off if you prefer separate windows. A line at the bottom of the pane says what to do next in the current tool.
 
-The **Studio toolbar** has a labelled button (with a tooltip) for every tool. Drag it by its grip to any edge, or hide it with **Studio > Studio toolbar**.
+The **Studio toolbar** has a button (with a tooltip) for every tool:
+
+![The Studio toolbar with names, with icons, and floating](docs/images/studio-toolbar.png)
+
+- **Icons or names:** tick **File > Settings > Toolbar > Icons instead of names** to save room.
+- **Move it:** drag it by the dots at its start to any edge of the window, or let it float. Double-clicking the dots switches between docked and floating. **Studio > Studio toolbar** (or a right-click on the bar) has the same places as a list, and hides it.
+- **Too narrow for all buttons?** Use the arrows at its ends, or turn the mouse wheel over it.
 
 ## Worked example: a swtorrevan reskin, v2 and a color pack
 Everything here was made with Mini-Studio itself, as a test of the tools.
@@ -210,19 +218,19 @@ The new **Layout** menu lets you arrange the main window the way you work:
 
 - **Float the 3D view** pops the render out into a window of its own that you can resize and drag to another screen. Closing that window (or choosing the same item again) puts it back.
 - **Dock the 3D view** on the right, left, above or below the model tree. A bar between the two can be dragged to change their sizes.
-- The **toolbar** can be dragged by its grip to any edge of the window, or left floating.
-- **Reset layout** puts everything back (3D view on the right, toolbar on top, remembered window sizes forgotten).
+- Both **toolbars** can be dragged to any edge of the window, or left floating: the main one by its grip, the [Studio toolbar](#the-studio-pane-and-toolbar) by the dots at its start.
+- **Reset layout** puts everything back (3D view on the right, toolbars on top, remembered window sizes forgotten).
 
-All the windows added by this version (layers panel, texture view, skin and shader editors, the pk3 browser, Settings and the pick boxes) have space around their buttons and can be resized; their controls stretch with them. Sizes, positions, the dock side and the toolbar spot are remembered in `ModView_layout.ini` next to `ModViewMiniStudio.exe` (in your Documents folder if that folder can't be written to). Nothing is written to the registry for this. Delete the file to start fresh.
+All the windows added by this version (layers panel, texture view, skin and shader editors, the pk3 browser, Settings and the pick boxes) have space around their buttons and can be resized; their controls stretch with them. Sizes, positions, the dock side and the toolbars' places are remembered in `ModView_layout.ini` next to `ModViewMiniStudio.exe` (in your Documents folder if that folder can't be written to). Nothing is written to the registry for this. Delete the file to start fresh.
 
 ## Unsaved work and auto-save
 
-Mini-Studio keeps track of work you haven't saved yet: recolor layers (until you save a layers file or export), changes in the skin editor and text in the shader editor.
+Mini-Studio keeps track of work you haven't saved yet: recolor layers (until you save a layers file or export), changes in the skin editor, text in the shader editor, keys in the animation editor and wings in the Wing Clipper.
 
 - **Closing Mini-Studio** with unsaved work asks: *Yes* saves each piece in turn (you pick where), *No* closes and throws it away, *Cancel* keeps you working. If you cancel one of the save dialogs, Mini-Studio stays open so nothing is lost.
 - **Closing the skin editor** with changes asks the same way for that skin.
-- **Auto-save:** every 2 minutes, and when Windows shuts down or logs off, the unsaved work is copied to a `ModView_session` folder next to `ModViewMiniStudio.exe` (in your Documents folder if that folder can't be written to). It never goes into the game folder or a pk3.
-- **After a crash** (or if Mini-Studio was ended or Windows shut down), the next start says what was kept and for which model. *Yes* opens that model again and puts the layers, skin lines and shader text back, still marked as unsaved. *No* throws the kept work away. *Cancel* asks again next time.
+- **Auto-save:** every 2 minutes, and when Windows shuts down or logs off, the unsaved work is copied to a `ModView_session` folder next to `ModViewMiniStudio.exe` (in your Documents folder if that folder can't be written to). It never goes into the game folder or a pk3. For wings it remembers where your wing file and its textures are, so leave those where they were.
+- **After a crash** (or if Mini-Studio was ended or Windows shut down), the next start says what was kept and for which model. *Yes* opens that model again and puts the layers, skin lines, shader text, animation keys and wings back, still marked as unsaved. *No* throws the kept work away. *Cancel* asks again next time.
 
 A normal close always removes the auto-save, so the question only comes up when Mini-Studio did not close normally. Two copies of Mini-Studio open at once each keep their own auto-save.
 
@@ -325,13 +333,16 @@ For reference, the features that come from Milamber's ModView 3 (see the notes i
 Mini-Studio is a Windows program, but it runs under [Wine](https://www.winehq.org/). Every change is checked by starting it under Wine on Linux (the `linux-wine-check` job on GitHub).
 
 1. Install Wine with 32-bit support, for example on Ubuntu / Debian: `sudo dpkg --add-architecture i386 && sudo apt update && sudo apt install wine wine32:i386`. Other distros: see [WineHQ](https://wiki.winehq.org/Download).
-2. Unpack the release zip and start it: `wine ModViewMiniStudio.exe`
+2. Unpack the release zip (`windows-x86`, the one checked under Wine) and start it: `wine ModViewMiniStudio.exe`
 3. In **File > Open from pk3**, your Linux folders are on drive `Z:`. The Steam copy of Jedi Academy is usually `Z:\home\<you>\.steam\steam\steamapps\common\Jedi Academy\GameData\base`.
 4. To open a pk3 straight from a terminal: `wine ModViewMiniStudio.exe "$(winepath -w /path/to/file.pk3)"`
 
 Under Wine, the .pk3 right-click entry (Settings > Extra) is switched off because it only works in Windows Explorer, and the update check opens the release page instead of installing the update itself. Everything else, including the auto-save, skeleton copy and layout, works the same.
 
 ## Good to know
+
+### 64-bit and 32-bit
+The 64-bit version is the standard one, and it says so when it starts, until you tick **Don't remind me again**. **Help > Download the 32-bit Version...** saves the 32-bit zip where you want it (in the 32-bit version the same entry gets the 64-bit one). Both do the same things and share their settings, and updates stay with the version you use. Help > About says which one is running.
 
 ### Update check
 On startup ModView asks GitHub (`api.github.com/repos/alphazuralix/modview-mini-studio/releases/latest`) whether a newer release exists. Nothing else is sent. If there is one, the prompt can download the release's zip, swap in the new `ModViewMiniStudio.exe` and restart, or just open the release page. It has a "don't remind me about this version" box (remembered in the registry, as in ModView 3). The automatic check is skipped for local `-dev` builds; Help > Check for updates works in any build. Only published GitHub releases count: plain commits to the repository are never offered.
@@ -344,16 +355,22 @@ The shader files of all pk3s are read together. A single faulty `.shader` file (
 
 ---
 
+## Known problems
+
+[BUGS.md](BUGS.md) lists every bug fixed so far and what may still be wrong.
+
+---
+
 ## Building from source
 
 You need Visual Studio 2022 (or the Build Tools) with the C++ workload and **MFC**, and CMake.
 
 ```
-cmake -S . -B build -A Win32
-cmake --build build --config Release
+cmake -S . -B build64 -A x64
+cmake --build build64 --config Release
 ```
 
-The result is `Build\ModViewMiniStudio.exe` (32-bit, MFC and the C runtime linked in statically). New code of this project lives in `code/pk3.*`, `recolor*.*`, `pk3browser.cpp`, `regassoc.*` and `settings_ui.cpp`; more in [RECOLOR_NOTES.md](RECOLOR_NOTES.md).
+The result is `Build\ModViewMiniStudio.exe` (64-bit, MFC and the C runtime linked in statically). For the 32-bit version use `-B build32 -A Win32`; it goes to `Build32\`. New code of this project lives in `code/pk3.*`, `recolor*.*`, `pk3browser.cpp`, `regassoc.*` and `settings_ui.cpp`; more in [RECOLOR_NOTES.md](RECOLOR_NOTES.md).
 
 ---
 

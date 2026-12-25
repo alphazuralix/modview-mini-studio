@@ -276,7 +276,7 @@ bool MergePk3s(const std::vector<std::string> &srcs, const std::string &pattern,
 				srcLog += "  shader " + it->first + "  ->  " + it->second + "\n";
 
 		char sLine[256];
-		sprintf(sLine, "%s: %d file(s) in, %d already there (same contents, kept once), %d renamed, %d left out\n", NameOf(srcs[s]).c_str(), nAdd, nDupHere, nRenHere, nLeftHere);
+		sprintf(sLine, "%.100s: %d file(s) in, %d already there (same contents, kept once), %d renamed, %d left out\n", NameOf(srcs[s]).c_str(), nAdd, nDupHere, nRenHere, nLeftHere);
 		renLog += sLine + srcLog + (nRef ? "  (" + std::to_string((long long)nRef) + " reference(s) in its skins / shaders point at the new names)\n" : "");
 		res.nRenamed += nRenHere; res.nDup += nDupHere; res.nLeft += nLeftHere;
 	}

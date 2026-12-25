@@ -84,7 +84,8 @@ bool Anims_ReadFile_FRAMES(ModelContainer_t *pContainer, LPCSTR psLocalFilename_
 			if (strstr(sLine,".xsi"))
 			{
 				Sequence_Clear(&Sequence);
-				strcpy(Sequence.sName,Filename_WithoutPath(Filename_WithoutExt(sLine)));
+				strncpy(Sequence.sName,Filename_WithoutPath(Filename_WithoutExt(sLine)),sizeof(Sequence.sName));
+						Sequence.sName[sizeof(Sequence.sName)-1]='\0';
 
 				// these can be really long...
 				strncpy(Sequence.sNameWithPath,Filename_WithoutExt(sLine),sizeof(Sequence.sNameWithPath));
@@ -290,7 +291,7 @@ static bool LoadAnimationCFG(LPCSTR psFullPath, ModelContainer_t *pContainer, FI
 
 			if (bElementsScannedOk)
 			{	
-				strcpy(seq.sName,sLine);//seq.sName = sLine;
+				strncpy(seq.sName,sLine,sizeof(seq.sName)-1);	// (seq was cleared above) names can be any length in the file
 
 				pContainer->SequenceList.push_back(seq);
 

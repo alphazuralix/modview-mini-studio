@@ -28,14 +28,14 @@ jobs:
       - name: Configure and build
         shell: bash
         run: |
-          cmake -S . -B build -A Win32 -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --config Release -j $NUMBER_OF_PROCESSORS --target ModView
+          cmake -S . -B obj -A Win32 -DCMAKE_BUILD_TYPE=Release
+          cmake --build obj --config Release -j $NUMBER_OF_PROCESSORS --target ModView
 
       - name: Upload exe
         uses: actions/upload-artifact@v4
         with:
           name: exe
-          path: Build/ModViewMiniStudio.exe
+          path: Build32/ModViewMiniStudio.exe
           if-no-files-found: error
 
   wine:

@@ -80,6 +80,10 @@ bool ToLocalKey( const char *psPath, std::string &strOut )
 unsigned short RdU16( const unsigned char *p ) { return (unsigned short)( p[0] | (p[1] << 8) ); }
 unsigned RdU32( const unsigned char *p ) { return (unsigned)p[0] | ((unsigned)p[1] << 8) | ((unsigned)p[2] << 16) | ((unsigned)p[3] << 24); }
 
+// Can a zip entry really unpack to this size? (deflate never does better than about 1032 : 1.) Damaged numbers would ask
+// for gigabytes.
+bool SizeOk( unsigned uComp, unsigned uSize ) { return uSize < 0x7FFFFFF0u && uComp < 0x7FFFFFF0u && uSize <= uComp * 1040ull + 1024; }
+
 // returns files indexed, -1 on failure
 // reads a zip's central directory (the list of its files); false if it isn't a readable zip
 bool ReadCentralDirectory( const char *psPk3Path, std::vector<unsigned char> &cd, long &lFileLen )
@@ -411,7 +415,7 @@ int Pk3_Read( const char *psPath, void **bufferptr )
 		*bufferptr = p;
 		return (int)d.size();
 	}
-	if ( (unsigned long long)e.uLocalHdrOfs + e.uCompSize > (unsigned long long)g_Pk3Sizes[e.iPk3] ) return -1;	// damaged entry
+	if ( (unsigned long long)e.uLocalHdrOfs + e.uCompSize > (unsigned long long)g_Pk3Sizes[e.iPk3] || !SizeOk( e.uCompSize, e.uSize ) ) return -1;	// damaged entry
 
 	FILE *f = fopen( g_Pk3Files[e.iPk3].c_str(), "rb" );
 	if ( !f ) return -1;
@@ -492,7 +496,7 @@ int Pk3_ExtractAll( const char *psPk3Path, std::vector< std::pair<std::string,st
 		for ( size_t i = 0; i < strName.size(); i++ ) if ( strName[i] == '\\' ) strName[i] = '/';
 		uPos += 46 + usNameLen + usExtra + usComment;
 		if ( strName.empty() || strName[strName.size()-1] == '/' ) continue;
-		if ( (unsigned long long)uLocalOfs + 30 + uCompSize > (unsigned long long)lFileLen ) { bOk = false; break; }
+		if ( (unsigned long long)uLocalOfs + 30 + uCompSize > (unsigned long long)lFileLen || !SizeOk( uCompSize, uSize ) ) { bOk = false; break; }
 
 		unsigned char hdr[30];
 		fseek( f, uLocalOfs, SEEK_SET );

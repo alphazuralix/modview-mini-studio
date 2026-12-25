@@ -179,7 +179,7 @@ void COM_ParseError( char *format, ... )
 	va_list argptr;
 	static char string[4096];
 	va_start (argptr, format);
-	vsprintf (string, format, argptr);
+	_vsnprintf (string, sizeof(string)-1, format, argptr);
 	va_end (argptr);
 	Com_Printf("ERROR: %s, line %d: %s\n", com_parsename, com_lines, string);
 }
@@ -189,7 +189,7 @@ void COM_ParseWarning( char *format, ... )
 	va_list argptr;
 	static char string[4096];
 	va_start (argptr, format);
-	vsprintf (string, format, argptr);
+	_vsnprintf (string, sizeof(string)-1, format, argptr);
 	va_end (argptr);
 	Com_Printf("WARNING: %s, line %d: %s\n", com_parsename, com_lines, string);
 }
@@ -557,11 +557,11 @@ void ScanAndLoadShaderFiles( void )
 
 		for ( i = 0; i < numShaderFiles; i++ )
 		{
-			char filename[MAX_QPATH];
+			char filename[MAX_OSPATH];	// (a shader file's own name may be longer than a texture's)
 			Com_sprintf( filename, sizeof( filename ), "shaders/%s", shaderFiles[i] );
 			StatusMessage( va("Loading shader %d/%d: \"%s\"...",i+1,numShaderFiles,filename));
 			ri.FS_ReadFile( filename, (void **)&buffers[i] );
-			if ( !buffers[i] ) ri.Error( ERR_DROP, "Couldn't load %s", filename );
+			if ( !buffers[i] ) buffers[i] = CopyString( "" );	// one unreadable file (already reported): go on with the others
 
 			char *psBalanced = Shader_BalanceBraces( buffers[i] );
 			ri.FS_FreeFile( buffers[i] );
@@ -927,15 +927,15 @@ static bool ParseStage( char **text, shaderStage_t *stage )
 		}
 		// tcMod <type> <params>
 		else if ( !Q__stricmp( token, "tcMod" ) ) {
-			char buf[1024] = {0};
+			string buf;
 			// read the rest of the line into buf
 			while ( 1 ) {
 				token = COM_ParseExt( text, qfalse );
 				if ( !token[0] ) break;
-				if ( strlen(buf) ) strcat(buf, " ");
-				strcat( buf, token );
+				if ( !buf.empty() ) buf += " ";
+				buf += token;
 			}
-			ParseTexMod( buf, stage );
+			ParseTexMod( (char *)buf.c_str(), stage );
 		}
 		// depthwrite
 		else if ( !Q__stricmp( token, "depthWrite" ) ) {

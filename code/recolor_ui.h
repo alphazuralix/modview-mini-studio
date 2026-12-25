@@ -33,6 +33,13 @@
 #define ID_LY_BOTTOM		40135
 #define ID_LY_RESET			40136
 #define ID_RC_LAST			40142
+#define ID_SB_ICONS			40150		// the Studio toolbar: its look and place (in this order)
+#define ID_SB_BESIDE		40151
+#define ID_SB_ROW			40152
+#define ID_SB_LEFT			40153
+#define ID_SB_RIGHT			40154
+#define ID_SB_BOTTOM		40155
+#define ID_SB_FLOAT			40156
 
 // adds the Recolor menu and the "Open from pk3" item. Call once the main frame has its menu.
 void RecolorUI_InstallMenu(CWnd *pMainFrame);

@@ -7,6 +7,8 @@
 # is regenerated from CMakeLists.txt.
 build/
 build-*/
+build32/
+Build32/
 out/
 cmake-build-*/
 

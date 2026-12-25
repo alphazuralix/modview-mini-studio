@@ -64,6 +64,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_UPDATE_COMMAND_UI(ID_RC_PICKMODE, OnUpdateRecolorMenu)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_STUDIO_DOCK, ID_STUDIO_BAR, OnUpdateRecolorMenu)
 	ON_UPDATE_COMMAND_UI_RANGE(ID_LY_FLOAT, ID_LY_RESET, OnUpdateLayoutMenu)
+	ON_COMMAND_RANGE(ID_SB_ICONS, ID_SB_FLOAT, OnRecolorMenu)
+	ON_UPDATE_COMMAND_UI_RANGE(ID_SB_ICONS, ID_SB_FLOAT, OnUpdateRecolorMenu)
 	ON_WM_CLOSE()
 	ON_WM_DESTROY()
 	ON_WM_SETFOCUS()
@@ -208,6 +210,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_WM_ENTERSIZEMOVE()
 	ON_WM_EXITSIZEMOVE()
 	ON_COMMAND(ID_HELP_CHECKFORUPDATES, OnHelpCheckForUpdates)
+	ON_COMMAND(ID_HELP_OTHERBITS, OnHelpOtherBits)
 	ON_MESSAGE(WM_UPDATER_AVAILABLE, OnUpdaterAvailable)
 	END_MESSAGE_MAP()
 
@@ -245,6 +248,12 @@ void CMainFrame::OnHelpCheckForUpdates()
 {
 	extern void Updater_CheckAndPromptInteractive(CWnd *);
 	Updater_CheckAndPromptInteractive(this);
+}
+
+void CMainFrame::OnHelpOtherBits()
+{
+	extern void Updater_DownloadOther(CWnd *);
+	Updater_DownloadOther(this);
 }
 
 LRESULT CMainFrame::OnUpdaterAvailable(WPARAM /*wParam*/, LPARAM lParam)
@@ -414,16 +423,7 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	DockControlBar(&m_wndToolBar);
 	RestoreToolbarState();
 
-	// the Studio toolbar, on the same row, right of the main one
-	if (CControlBar *pStudio = Studio_CreateBar(this))
-	{
-		pStudio->EnableDocking(CBRS_ALIGN_ANY);
-		RecalcLayout();
-		CRect r; m_wndToolBar.GetWindowRect(&r);
-		r.OffsetRect(r.Width() + 2, 0);
-		DockControlBar(pStudio, AFX_IDW_DOCKBAR_TOP, &r);
-		if (!Ini_GetInt("Studio", "bar", 1)) ShowControlBar(pStudio, FALSE, FALSE);
-	}
+	Studio_CreateBar(this);		// the Studio toolbar, where it was last time
 
 	// CG: The following line was added by the Splash Screen component.
 	CSplashWnd::ShowSplashScreen(this);
@@ -503,13 +503,30 @@ void CMainFrame::ResetToolbar(void)
 	SaveToolbarState();
 }
 
+// a question box that is still open, for example over a tool in a window of its own (the main window stays usable then).
+// What asked is waiting for the answer, so closing everything under it would crash
+static BOOL CALLBACK FindOpenBox(HWND h, LPARAM l)
+{
+	char cls[16] = { 0 };
+	::GetClassNameA(h, cls, sizeof(cls));
+	HWND owner = ::GetWindow(h, GW_OWNER);
+	if (strcmp(cls, "#32770") || !::IsWindowVisible(h) || !owner || ::IsWindowEnabled(owner)) return TRUE;
+	*(HWND *)l = h;
+	return FALSE;
+}
+
 void CMainFrame::OnClose()
 {
+	HWND hBox = NULL;
+	::EnumThreadWindows(::GetCurrentThreadId(), FindOpenBox, (LPARAM)&hBox);
+	if (hBox) { ::MessageBeep(MB_ICONWARNING); ::SetForegroundWindow(::GetLastActivePopup(hBox)); return; }		// answer that first
 	if (!Session_ConfirmClose(this)) return;		// unsaved work: the user chose to keep working (or a save was cancelled)
 	SaveWindowState();
 	SaveToolbarState();
+	Studio_BarSave();
 	m_splitter.SaveState();
 	m_splitter.PrepareForExit();
+	{ extern void Updater_InstallStaged(void); Updater_InstallStaged(); }	// waits for this program to end, then replaces it
 	CFrameWnd::OnClose();
 }
 
@@ -547,21 +564,22 @@ void CMainFrame::OnUpdateLayoutMenu(CCmdUI* pCmdUI)
 // "Layout > Reset layout": the toolbar goes back to the top and the remembered window sizes are forgotten
 void Layout_ResetAll(void)
 {
-	static const char *sections[] = { "Win_Layers", "Win_Texture", "Win_Skin", "Win_Shader", "Dlg_Pk3", "Dlg_Settings", "Dlg_Pick", "Win_Main", "Toolbar", NULL };
+	static const char *sections[] = { "Win_Layers", "Win_Texture", "Win_Skin", "Win_Shader", "Dlg_Pk3", "Dlg_Settings", "Dlg_Pick", "Win_Main", "Toolbar", "StudioBar", NULL };
 	std::string ini = Ini_Path();
 	for (int i = 0; sections[i]; i++) ::WritePrivateProfileStringA(sections[i], NULL, NULL, ini.c_str());
 	CMainFrame *pF = (CMainFrame *)AfxGetMainWnd();
-	if (pF) pF->ResetToolbar();
+	if (pF) { pF->ResetToolbar(); Studio_BarReset(); }
 }
 
 void CMainFrame::OnRecolorMenu(UINT nID)
 {
-	if (Dock_HandleCommand(nID)) return;
+	if (Dock_HandleCommand(nID) || Studio_BarCommand(nID)) return;
 	RecolorUI_HandleCommand(nID);
 }
 
 void CMainFrame::OnUpdateRecolorMenu(CCmdUI* pCmdUI)
 {
+	if (pCmdUI->m_nID >= ID_SB_ICONS && pCmdUI->m_nID <= ID_SB_FLOAT) { Studio_BarUpdateUI(pCmdUI); return; }
 	RecolorUI_UpdateCommandUI(pCmdUI);
 }
 

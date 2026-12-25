@@ -104,6 +104,9 @@ void CModViewView::OnDraw(CDC* pDC)
 	extern bool g_bInSizeMove;
 	if (g_bInSizeMove) return;
 
+	extern bool gbInRenderer;
+	if (gbInRenderer) return;	// redraw behind a message box that was shown while drawing (see ModelList_Render)
+
 	if (m_hRC && m_hDC)
 	{
 		if (wglMakeCurrent(m_hDC,m_hRC))
@@ -328,7 +331,7 @@ void Gallery_AddWarning(LPCSTR psText)
 }
 
 //
-void CModViewView::OnTimer(UINT nIDEvent)
+void CModViewView::OnTimer(UINT_PTR nIDEvent)
 {
 	if (nIDEvent != th_100FPS)
 	{
@@ -484,7 +487,8 @@ void CModViewView::OnTimer(UINT nIDEvent)
 						CString strBaseName(strCaption);
 						while (strBaseName.Replace("\t"," "));
 						while (strBaseName.Replace("  "," "));
-						sprintf(sOutputFileName, "%s\\%s.bmp",Gallery_GetOutputDir(),strBaseName);
+						_snprintf(sOutputFileName, sizeof(sOutputFileName)-1, "%s\\%.120s.bmp",(LPCSTR)Gallery_GetOutputDir(),(LPCSTR)strBaseName);
+						sOutputFileName[sizeof(sOutputFileName)-1] = '\0';
 						ScreenShot(sOutputFileName,/*strCaption*/strBaseName);
 						BMP_Free();
 

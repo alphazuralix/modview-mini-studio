@@ -66,6 +66,8 @@ bool SendStringToNotepad(LPCSTR psWhatever, LPCSTR psLocalFileName);
 
 
 
+bool File_WriteSafe(LPCSTR psPath, const void *pData, size_t iSize);	// all or nothing: a failed write leaves the old file alone
+
 #endif	// #ifndef GENERIC_STUFF_H
 
 

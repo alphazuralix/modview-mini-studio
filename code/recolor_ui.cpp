@@ -1048,7 +1048,8 @@ void RecolorUI_InstallMenu(CWnd *pMainFrame)
 	st.AppendMenu(MF_STRING, ID_PK3_MERGE, "&Merge pk3s (no overwrites)...");
 	st.AppendMenu(MF_SEPARATOR);
 	st.AppendMenu(MF_STRING, ID_STUDIO_DOCK, "Open the tools in the Studio &pane (tabs)");
-	st.AppendMenu(MF_STRING, ID_STUDIO_BAR, "Studio tool&bar");
+	CMenu bar; bar.CreatePopupMenu(); Studio_BarFillMenu(&bar);
+	st.AppendMenu(MF_POPUP | MF_STRING, (UINT_PTR)bar.Detach(), "Studio tool&bar");
 
 	int iHelp = (int)pMenu->GetMenuItemCount() - 1;		// before Help
 	pMenu->InsertMenu(iHelp, MF_BYPOSITION | MF_POPUP | MF_STRING, (UINT_PTR)st.Detach(), "&Studio");

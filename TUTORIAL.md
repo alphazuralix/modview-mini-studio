@@ -1,11 +1,14 @@
 # ModView Mini-Studio tutorial
 
-A step-by-step guide to everything Mini-Studio does, with two worked examples you can follow along with the game's own Kyle:
+A step-by-step guide to everything Mini-Studio does, with five worked examples you can follow along with the game's own Kyle:
 
 - **Worked example 1:** Kyle's shirt in vegetation green and his trousers in mustard yellow, exported as a skin the game lists in its character menu.
 - **Worked example 2:** a shader that makes Kyle's belt and shoulder pads shine like metal.
+- **Worked example 3:** a pulsing glow, gold sparks and green fire on his shirt, [written in plain words](#worked-example-3-a-glow-in-plain-words).
+- **Worked example 4:** [wings on his back](#11-wing-clipper-flapping-wings) that beat while he runs, with an example wing to download.
+- **Worked example 5:** [a new way of running](#12-the-animation-editor): leaning forward and looking around.
 
-Everything here was done in Mini-Studio 2.1, and the screenshots are from that version. The [README](README.md) has the full reference for every option; this page is the "how do I actually do it" version.
+Examples 1 and 2 were done in Mini-Studio 2.1. Examples 3 to 5 use tools that are new in 2.2.0. The [README](README.md) has the full reference for every option; this page is the "how do I actually do it" version.
 
 **Contents**
 
@@ -28,7 +31,7 @@ Everything here was done in Mini-Studio 2.1, and the screenshots are from that v
 
 ## 1. Getting started
 
-1. Download `ModViewMiniStudio-<version>-windows-x86.zip` from the [Releases page](../../releases) and unpack it into any folder. `ModViewMiniStudio.exe` is the whole program; there is nothing to install.
+1. Download `ModViewMiniStudio-<version>-windows-x64.zip` from the [Releases page](../../releases) and unpack it into any folder. (The `x86` one is for a 32-bit Windows, for Wine, or if you prefer it.) `ModViewMiniStudio.exe` is the whole program; there is nothing to install.
 2. Start `ModViewMiniStudio.exe`. After an update, a **What's New** window lists the changes once; close it.
 3. Choose **File > Open from pk3...**.
 4. In **Folder to search**, put your game's `base` folder, for example `...\Jedi Academy\GameData\base`. Mini-Studio remembers it for next time.
@@ -55,11 +58,11 @@ A pk3 doesn't have to be in the game's `base` folder: point **Folder to search**
 | `Z` + left-drag | roll it |
 | Right-drag | zoom in and out |
 
-**The Studio menu and toolbar.** Everything Mini-Studio adds to ModView is in the **Studio** menu, in the order the work usually goes, and on the Studio toolbar as labelled buttons (hover one for a tooltip): **Open pk3, Layers, Texture, Pick, Export..., Skin editor, Frankenlab, Shader editor, Check shaders, Copy shaders, Shader fix, Merge pk3s, Settings**.
+**The Studio menu and toolbar.** Everything Mini-Studio adds to ModView is in the **Studio** menu, in the order the work usually goes, and on the Studio toolbar as buttons (hover one for a tooltip): **Open pk3, Layers, Texture, Pick, Export..., Skin editor, Frankenlab, Wing Clipper, Animations, Shader editor, Check shaders, Copy shaders, Shader fix, Merge pk3s, Settings**.
 
 **The Studio pane.** The tools open as tabs in a pane to the right of the 3D view. **Pop out** at the top of the pane turns the current tool into a window of its own; **Close** closes it. **Studio > Open the tools in the Studio pane (tabs)** switches between tabs and separate windows.
 
-**Layout.** The **Layout** menu can float the 3D view in its own window (for a second screen), dock it on any side of the model tree, or put everything back with **Reset layout...**. The toolbar can be dragged by its grip to any edge. Window sizes and places are remembered in `ModView_layout.ini` next to the program.
+**Layout.** The **Layout** menu can float the 3D view in its own window (for a second screen), dock it on any side of the model tree, or put everything back with **Reset layout...**. Both toolbars can be dragged to any edge or left floating (the Studio one by the dots at its start), and the arrows on the Studio toolbar show the buttons that don't fit. Window sizes and places are remembered in `ModView_layout.ini` next to the program.
 
 **Skins from the model tree.** Expand the model in the tree on the left to see its skins; double-click one to put it on the model.
 
@@ -272,6 +275,44 @@ The change is gentle in the 3D view; in game, with the level's light moving over
 
 You can also write or change the text by hand. **Check & tidy...** checks it (see the next section), and **Shader to apply** chooses which shader of the text **Try it on the model** uses, if the text holds several.
 
+### Worked example 3: a glow in plain words
+
+You don't have to know the shader language. Write what you want, and Mini-Studio writes the shader. Here Kyle's shirt gets a blue glow that pulses.
+
+1. With Kyle open, choose **Studio > Shader maker / editor...**. The **Base texture** is already his torso, `models/players/kyle/kyle_torso`; that is the shirt.
+2. **Shader name:** `models/players/kyle/kyle_torso_aura`.
+3. In **Say it in words** write `blue glow around the body, slow pulse`.
+4. Press **Turn into a shader**. The shader text appears below, with a comment above each part, and the line at the bottom says how your words were read: *Understood: glow around the body: blue, pulsing.* Words it doesn't know are listed there too, so you can say it differently.
+5. The parts of Kyle that wear the shirt's texture are ticked already. Press **Try it on the model**.
+6. Not what you wanted? Go back to the shader editor, change the words and press both buttons again. Your own changes to the shader text are never replaced without a question.
+7. To keep it, press **Save skin...** in the skin editor, which opened by itself. A skin saved into a new pk3 takes the shader and the pictures for the glow along.
+
+![The shader editor with a shader made from words](docs/images/tutorial-shader-words.png)
+
+The same steps with other words:
+
+![Kyle as he is, with a blue glow, with gold sparks and with green fire](docs/images/tutorial-shader-words-looks.png)
+
+| Write | You get |
+|---|---|
+| `blue glow around the body, slow pulse` | light around the edges that comes and goes |
+| `gold electric sparks, fast` | bolts running over the cloth |
+| `green fire, soft` | flames rising over it; `soft` keeps them see-through |
+| `shiny metal` | highlights and a reflection |
+| `tint dark red, and a faint red outline` | another colour, with a thin edge of light |
+| `see-through 40%, both sides` | glass or a ghost |
+| `ripple, slow` | the cloth itself moves a little |
+
+**How to say it**
+
+- One effect per line, or separated by commas. Words after an effect describe it: `glow around the body, blue, slow pulse`.
+- **Colours:** names (`sky`, `gold`, `dark purple`, `neon pink`) or a code like `#ff8800`.
+- **Strength:** `faint`, `soft`, `medium`, `strong`, or a percentage. **Speed:** `slow`, `fast`, `very fast`.
+- `no glow` takes an effect out again.
+- **Words I know...** shows the whole list. It is a fixed list, not a chatbot: anything outside it has to be written as shader text.
+
+Glows need the game's glow setting: `r_DynamicGlow 1` (Vulkan renderer: also `r_fbo 1`), then `vid_restart`.
+
 ---
 
 ## 8. Shader tools: check and tidy, copy, fixes
@@ -340,39 +381,123 @@ What happens to clashes:
 
 ## 11. Wing Clipper: flapping wings
 
-You need a wing model of your own with its texture: one wing or a pair, as `.obj`, `.glm` or `.md3`.
+The Wing Clipper puts a wing model on a character and makes it beat. The result is a new character of its own; the original isn't changed.
 
-1. Open the character, then **Studio > Wing Clipper**.
-2. **Open a file...** and pick the wings. If the file holds one wing, tick **The file has one wing: make the other**.
-3. If they lie flat or face the wrong way, use **Lying down?**, **Swap front and back** or **Turn by 90 degrees**.
-4. No texture? Select the part and press **Texture...**. For feathers with holes choose the look **Feathers (cut out)**.
-5. Move the sliders until they sit against the back, then tick **Run (to watch it)** and set the beat.
-6. Type a name and press **Save as a new character...**. In the game it is a model of its own: `model <name>`.
+### Worked example 4: wings for Kyle
+
+![Kyle running with wings, at three moments of the beat](docs/images/tutorial-wings-run.png)
+
+**What you need:** a wing model with its texture. For this example, download [example_wing.zip](docs/examples/example_wing.zip) and unpack it, for example into `D:\wings`. It holds one feathered wing (`example_wing.obj`), its texture and a small file that connects the two.
+
+1. Open Kyle, then **Studio > Wing Clipper** (or **Wing Clipper** on the toolbar).
+2. **Open a file...** and choose `example_wing.obj`. The texture is found by itself, because it lies next to the model.
+3. Kyle has two wings right away. Mini-Studio noticed two things and ticked them for you: **The file has one wing: make the other**, and **Lying down? Stand them up (Y is up)**, because most 3D programs save models that way.
+4. Turn Kyle around (drag with the left mouse button) so you see his back, and set where they sit:
+   - **Size:** 0.85
+   - **Lower / higher:** +6, so they grow from between the shoulder blades
+   - **Fold back:** +25, so they point away from his arms
+5. Tick **Run (to watch it)**. Kyle runs and the wings beat. Try the four sliders of the beat:
+   - **Beats per second:** how fast. Big wings look heavier when they beat slowly.
+   - **Up and down** and **Forward and back:** how far they travel.
+   - **Soft tips:** how much the tips trail behind the rest.
+6. Leave the name `kyle_wings`, or type your own, and press **Save as a new character...**, then **Save**.
+7. In the game, type `/model kyle_wings` in the console or pick it in the character menu.
+
+![The Wing Clipper with the example wing on Kyle](docs/images/tutorial-wing-clipper.png)
+
+### With your own wings
+
+- **Which files:** `.obj`, `.glm` or `.md3`. From Blender: **File > Export > Wavefront (.obj)**. **From a pk3...** takes wings from a mod you have; only use models you are allowed to use.
+- **No texture found?** Select the part in the list and press **Texture...**.
+- **Look** decides how a part is drawn: **Feathers (cut out)** makes the transparent parts of the texture holes, **See-through** is for thin skin or energy, **Glowing** for light.
+- **Facing the wrong way?** **Swap front and back**, or **Turn by 90 degrees** until they are right.
+- **A part you don't want** (a stand, a second pair): untick it in the list.
+- **Too far from the back, or a hole in the middle?** **Closer / farther** and **Gap between them**. **Sliders back** puts every slider back to the start.
+
+### Good to know
+
+- The beat plays while running, walking and fighting. Standing poses are too short for a whole beat, so there the wings only ripple; untick **Ripple a little when standing** to keep them still.
+- A character can show at most 128 parts. The line above the name tells you when a wing model is too much.
+- Other players only see the wings if they have your pk3 too.
+- The wings are gone if you close without saving. Mini-Studio asks first, but the auto-save doesn't keep them.
+
+---
 
 ## 12. The animation editor
 
-Example: lean a character forward while running.
+It changes how one character moves: pick an animation, bend a body part, and the change is blended in. This is a first version: it changes animations the game already has, and can't make new ones or make them longer.
 
-1. Open the character, then **Studio > Animation editor**.
-2. **Pick another...** and choose `BOTH_RUN1`. With a saber in hand the game uses other ones, for example `BOTH_RUN_DUAL` for two sabers.
-3. Choose the body part **Chest** and move **Bend forward / back**. One key changes the whole animation.
-4. For a movement, go to another frame and set a second key there. The poses between are blended.
-5. **Play** it, and tick **Show the original for comparison**.
-6. **Save work...** keeps the keys for later. **Put it in the game...** writes the pk3.
+**The idea in one line:** a *key* says "at this frame, this body part is turned like this". One key changes the whole animation. With several, the movement glides from one to the next.
+
+### Worked example 5: Kyle runs leaning forward and looks around
+
+![The original run, the chest bent forward, and the head turned to both sides](docs/images/tutorial-animation-run.png)
+
+**The lean (one key)**
+
+1. Open Kyle, then **Studio > Animation editor** (or **Animations** on the toolbar).
+2. **Pick another...**, type `BOTH_RUN1` and choose it. It has 26 frames.
+3. **Body part:** *Chest*.
+4. Move **Bend forward / back** to +25. A line appears under **Keys in this animation**, and Kyle leans forward in every frame, because it is the only key of his chest.
+5. Tick **Play** to watch it, and **Show the original for comparison** to switch back and forth.
+
+![The animation editor with the first key](docs/images/tutorial-animation-editor.png)
+
+**Looking around (four keys)**
+
+6. Untick **Play**. **Body part:** *Head*.
+7. Set these four keys: move the **Frame** slider to the frame, then **Turn left / right** to the value.
+
+   | Frame | Turn left / right |
+   |---|---|
+   | 7 | +40 |
+   | 20 | -40 |
+   | 1 | 0 |
+   | 26 | 0 |
+
+   Frames 1 and 26 are the same on purpose: the run starts over after the last frame, and the head would jump if they differed. At a frame where the slider shows another value already, move it to 0.
+8. **Play** it again. He looks to one side, then to the other, without a jump.
+
+**Into the game**
+
+9. **Put it in the game...**, then **Save**. That writes a small pk3 for Kyle only; every other character runs as before.
+10. **Save work...** keeps the keys in a `.msanim` file, so you can go on later with **Open work...**.
+
+### Which animation do I need?
+
+| In the game | Animation |
+|---|---|
+| running without a saber in hand | `BOTH_RUN1` |
+| running with two sabers | `BOTH_RUN_DUAL` |
+| walking | `BOTH_WALK1` |
+| standing | `BOTH_STAND1` |
+
+The game uses other animations for each weapon and saber style, so change those too if you want the same look everywhere. Type a part of a name in **Pick another...** to find them.
+
+### Good to know
+
+- **Delete key** removes the selected key, **Back to normal at this frame** sets a key without any change, and **Delete all** starts over.
+- *Everything* and *Hips* move the whole body, *Chest* and *Neck* everything above them, an upper arm the whole arm.
+- When hits land and how high a jump goes is decided by the game. Changing the pose doesn't change that.
+- Other players only see the new movement if they have your pk3 too.
+- Unsaved keys are in the auto-save, so they come back after a crash.
 
 ---
 
 ## 13. Settings, auto-save and updates
 
-**File > Settings...** has three tabs:
+**File > Settings...** has four tabs:
 
 - **Extra:** **Add right-click entry** puts *Open in ModView Mini-Studio* on the right-click menu of `.pk3` files in Windows Explorer (on Windows 11 under *Show more options*). It changes one registry key of your own user and saves a backup first. **Remove it (revert)**, **Back up registry key...** and **Restore from backup...** undo or keep copies. Under Wine on Linux this tab explains how to open pk3s from a file manager instead.
 - **Skeleton:** player models need the game's `_humanoid.gla`. **Copy from my game** keeps a copy next to the program, so models still open when no game folder is found. Choose whether the copy is used **only when the game's skeleton can't be found** or **always** (to try an edited skeleton). **Delete the copy** and **Open the folder** manage it. The file is Raven's, so it is never shipped with the program.
 - **Saving:** **Add missing menu pictures when saving a pk3** (on by default). Every pk3 Mini-Studio writes gets a picture for each skin in it that has none, taken from the model in that skin, so the skin shows in the character menu.
+- **Toolbar:** **Icons instead of names on the Studio toolbar** (off by default) makes it much shorter. Point at an icon to see its name.
 
-**Unsaved work and auto-save.** Closing Mini-Studio with unsaved layers, skin changes or shader text asks *Save / Don't save / Cancel*. Every 2 minutes the unsaved work is also copied to `ModView_session` next to the program; after a crash, the next start offers to bring it back.
+**Unsaved work and auto-save.** Closing Mini-Studio with unsaved layers, skin changes, shader text, animation keys or wings asks: **Yes** saves each piece in turn, **No** throws it away, **Cancel** keeps you working. Every 2 minutes the unsaved work is also copied to `ModView_session` next to the program; after a crash, the next start offers to bring it back.
 
-**Updates.** **Help > Check for updates** looks for a newer release on GitHub. If one is found, it can download it and replace the program for you; under Wine it opens the release page instead, for a manual download.
+**64-bit or 32-bit.** The 64-bit version tells you what it is when it starts; tick **Don't remind me again** to stop that. **Help > Download the 32-bit Version...** gets the other version: pick where to save the zip, unpack it into a folder of its own and start it there. Both share their settings.
+
+**Updates.** **Help > Check for updates** looks for a newer release on GitHub. If one is found, it can download it and replace the program for you. The new version is put in place when Mini-Studio closes, and a message says so if that didn't work. Under Wine it opens the release page instead, for a manual download.
 
 ## 14. When something goes wrong
 

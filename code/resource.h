@@ -6,7 +6,6 @@
 #define IDGALLERY                       3
 #define IDVALIDATE                      4
 #define IDD_ABOUTBOX                    100
-#define IDB_SPLASH                      102
 #define IDR_MAINFRAME                   128
 #define IDR_MODVIETYPE                  129
 #define IDR_TREEPOPUP_MODEL             130
@@ -203,6 +202,10 @@
 #define IDC_UPDATE_INSTALL              1052
 #define IDC_UPDATE_OPENPAGE             1053
 #define IDC_UPDATE_LATER                1054
+#define ID_HELP_OTHERBITS               40160
+#define IDD_BITS_DIALOG                 182
+#define IDC_BITS_NOREMIND               1055
+#define IDC_BITS_DOWNLOAD               1056
 #define ID_WEAPON_REMOVEALL             32951
 #define IDD_WEAPON_DIALOG               162
 #define IDC_WEAPON_LIST                 1020
@@ -234,6 +237,7 @@
 // so the displayed build number tracks the CI release tag.
 #define IDC_ABOUT_VERSION               1040
 #define IDC_ABOUT_CREDIT                1041
+#define IDC_ABOUT_LINK                  1042
 
 // Next default values for new objects
 // 

@@ -238,7 +238,9 @@ void SceneState_Save()
 	existingEntries[strModelKey] = entry;
 
 	// Write the full JSON file
-	FILE *f = fopen(strSceneFile, "wt");
+	// (to a second file first: this one holds the remembered look of every model)
+	CString strTmp = strSceneFile + ".tmp";
+	FILE *f = fopen(strTmp, "wt");
 	if (f) {
 		fprintf(f, "{\n");
 		POSITION pos = existingEntries.GetStartPosition();
@@ -251,7 +253,9 @@ void SceneState_Save()
 			first = false;
 		}
 		fprintf(f, "\n}\n");
-		fclose(f);
+		bool bOk = !ferror(f);
+		bOk = fclose(f) == 0 && bOk;
+		if (!bOk || !::MoveFileExA(strTmp, strSceneFile, MOVEFILE_REPLACE_EXISTING)) ::DeleteFileA(strTmp);
 	}
 }
 
@@ -367,6 +371,7 @@ void SceneState_Restore(LPCSTR psModelPath)
 	AppVars.bSaberBlade[1] = JsonGetInt(block, "saberL", 0) != 0;
 	AppVars.saberColorIndex[0] = JsonGetInt(block, "saberRColor", 0);
 	AppVars.saberColorIndex[1] = JsonGetInt(block, "saberLColor", 1);
+	for (int i = 0; i < 2; i++) if (AppVars.saberColorIndex[i] < 0 || AppVars.saberColorIndex[i] > 6) AppVars.saberColorIndex[i] = i;
 	AppVars.saberCustomColor[0][0] = (byte)JsonGetInt(block, "saberRCustR", 255);
 	AppVars.saberCustomColor[0][1] = (byte)JsonGetInt(block, "saberRCustG", 255);
 	AppVars.saberCustomColor[0][2] = (byte)JsonGetInt(block, "saberRCustB", 255);

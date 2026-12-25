@@ -1,6 +1,7 @@
 // Filename:-	session.h
 //
-// Protects unsaved work (recolor layers, skin editor changes, shader editor text):
+// Protects unsaved work (recolor layers, skin editor changes, shader editor text, animation keys; wings being fitted are
+// only asked about when closing):
 //  - closing ModView with unsaved work asks Save / Don't save / Cancel;
 //  - the work is auto-saved every 2 minutes (and when Windows shuts down) to a ModView_session folder next to the exe,
 //    so after a crash the next start offers to open the model again and bring the work back.

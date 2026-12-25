@@ -47,6 +47,9 @@ bool Icon_RenderTGA(int iSize, std::string &tga);
 bool Icon_RenderJPG(int iSize, std::string &jpg);	// the same picture as icon_<skin>.jpg, on black (what the game's own icons are)
 std::string Jpg_FromRGBA(const std::vector<unsigned char> &rgba, int w, int h, int iQuality = 92);
 std::string Png_FromRGBA(const std::vector<unsigned char> &rgba, int w, int h);
+// decodes a jpg with Windows instead of our own old library (progressive ones). *pic is malloc'ed RGBA, NULL on failure
+bool GdiPlus_Ready(void);		// starts GDI+ the first time
+bool Jpg_DecodeWindows(const unsigned char *data, int len, unsigned char **pic, int *width, int *height);
 
 // the model's folder ("models/players/kyle") and name ("kyle"), lower case, from the primary model
 std::string Edit_ModelFolder(void);

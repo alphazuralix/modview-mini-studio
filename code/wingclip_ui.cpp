@@ -23,6 +23,7 @@
 #include "dlg_template.h"
 #include "wingclip.h"
 #include <string>
+#include <sstream>
 #include <vector>
 #include <set>
 #include <map>
@@ -120,6 +121,7 @@ const Slider_t g_sl[S_COUNT] = {
 	{ L"Forward and back",	0, 40, 10,		0.1f,	"%.1f x" },
 	{ L"Soft tips",			0, 30, 10,		0.1f,	"%.1f x" },
 };
+const int g_opt[5] = { IDW_YUP, IDW_MIRROR, IDW_FLIP, IDW_FLAP, IDW_RIPPLE };
 #define TIMER_PREVIEW 1
 
 class CClipDlg : public CDialog
@@ -129,15 +131,17 @@ public:
 	std::string m_origPath, m_folder, m_model;		// the model the wings go on
 	std::string m_glm, m_gla, m_cfg;
 	std::string m_wingPath, m_previewKey, m_origKey;
+	bool	m_bWingPk3;			// the wing file came out of a pk3
 	std::vector<WingPart_t> m_parts;
-	struct PartLook_t { std::string file, tga; int look; };
+	struct PartLook_t { std::string file, tga; int look; bool pk3; PartLook_t() : look(LOOK_CUT), pk3(false) {} };
 	std::vector<PartLook_t> m_looks;
 	float	m_turn;
 	int		m_rev;				// textures of the preview get a new name each time they change (ModView keeps images by name)
 	bool	m_bFilling, m_bClosing;
+	bool	m_bDirty;			// wings are being fitted and not saved as a character yet
 	std::string m_skin, m_seq;	// what was on screen before the preview
 
-	CClipDlg() : m_turn(0), m_rev(0), m_bFilling(false), m_bClosing(false) {}
+	CClipDlg() : m_bWingPk3(false), m_turn(0), m_rev(0), m_bFilling(false), m_bClosing(false), m_bDirty(false) {}
 
 	CListCtrl *List() { return (CListCtrl *)GetDlgItem(IDW_LIST); }
 	void Info(const std::string &s) { SetDlgItemText(IDW_INFO, s.c_str()); }
@@ -214,11 +218,11 @@ public:
 		g_bFromPk3 = bPk3;
 		if (!ReadWing(path, data)) { AfxMessageBox(("Can't read " + path).c_str()); return false; }
 		if (!Wing_Load(ExtOf(path), data, DirOf(path), ReadWing, parts, err)) { AfxMessageBox(err.c_str(), MB_ICONWARNING); return false; }
-		m_parts = parts; m_wingPath = path; m_looks.clear(); m_turn = ExtOf(path) == ".md3" ? 90.0f : 0.0f; m_rev++;
+		m_parts = parts; m_wingPath = path; m_bWingPk3 = bPk3; m_looks.clear(); m_turn = ExtOf(path) == ".md3" ? 90.0f : 0.0f; m_rev++;
 		std::string missing;
 		for (size_t i = 0; i < m_parts.size(); i++)
 		{
-			PartLook_t k; k.look = LOOK_CUT;
+			PartLook_t k;
 			FindTexture(m_parts[i], k);
 			if (k.tga.empty() && m_parts[i].use) missing += (missing.empty() ? "" : ", ") + m_parts[i].name;
 			m_looks.push_back(k);
@@ -237,7 +241,7 @@ public:
 	{
 		std::string data, tga;
 		if (!ReadWing(path, data) || !ToGameTGA(data, ExtOf(path), tga)) return false;
-		k.file = path; k.tga = tga;
+		k.file = path; k.tga = tga; k.pk3 = g_bFromPk3;
 		return true;
 	}
 	// the texture a part asks for: next to the wing file, in a textures folder there, or in the game
@@ -293,7 +297,7 @@ public:
 		if (dlg.DoModal() != IDOK) return;
 		bool b = g_bFromPk3; g_bFromPk3 = false; PartLook_t k; bool ok = SetTexture(k, Fwd((LPCSTR)dlg.GetPathName())); g_bFromPk3 = b;
 		if (!ok) { AfxMessageBox("That picture could not be read. Use .tga, .png or .jpg."); return; }
-		for (size_t i = 0; i < sel.size(); i++) { m_looks[sel[i]].file = k.file; m_looks[sel[i]].tga = k.tga; List()->SetItemText(sel[i], 1, NameOf(k.file).c_str()); }
+		for (size_t i = 0; i < sel.size(); i++) { m_looks[sel[i]].file = k.file; m_looks[sel[i]].tga = k.tga; m_looks[sel[i]].pk3 = k.pk3; List()->SetItemText(sel[i], 1, NameOf(k.file).c_str()); }
 		m_rev++; Preview();
 	}
 	afx_msg void OnLook()
@@ -312,6 +316,53 @@ public:
 	}
 	void Soon() { if (!m_parts.empty()) SetTimer(TIMER_PREVIEW, 180, NULL); }		// once the slider rests for a moment
 	afx_msg void OnTimer(UINT_PTR id) { if (id == TIMER_PREVIEW) { KillTimer(id); Preview(); } else CDialog::OnTimer(id); }
+
+	// ---- the auto-save: where the wing file and its pictures are, and everything set here
+	std::string Work()
+	{
+		const std::string N = "\r\n"; auto num = [](int v) { return std::to_string((long long)v); };
+		std::string s = "wings 1" + N + "file " + num(m_bWingPk3) + " " + m_wingPath + N + "turn " + num((int)m_turn) + N + "name " + NewName() + N + "options";
+		for (int i = 0; i < 5; i++) s += " " + num(IsDlgButtonChecked(g_opt[i]) != 0);
+		s += N + "sliders"; for (int i = 0; i < S_COUNT; i++) s += " " + num(Pos(i));
+		s += N;
+		for (size_t i = 0; i < m_parts.size(); i++) s += "part " + num(m_parts[i].use) + " " + num(m_looks[i].look) + " " + num(m_looks[i].pk3) + " " + m_looks[i].file + N;
+		return s;
+	}
+	bool SetWork(const std::string &text)
+	{
+		std::string file, name; int pk3 = 0, turn = 0; std::vector<int> opt, sl; struct P { int use, look, pk3; std::string file; }; std::vector<P> parts;
+		std::istringstream in(text); std::string line;
+		while (std::getline(in, line))
+		{
+			while (!line.empty() && (line[line.size() - 1] == '\r' || line[line.size() - 1] == '\n')) line.erase(line.size() - 1);
+			std::istringstream l(line); std::string key; int v; l >> key;
+			auto rest = [&]() { std::string r; if (l.peek() == ' ') l.get(); std::getline(l, r); return r; };		// a path can have spaces
+			if (key == "file") { l >> pk3; file = rest(); }
+			else if (key == "turn") l >> turn;
+			else if (key == "name") l >> name;
+			else if (key == "options") while (l >> v) opt.push_back(v);
+			else if (key == "sliders") while (l >> v) sl.push_back(v);
+			else if (key == "part") { P p = { 1, 0, 0 }; l >> p.use >> p.look >> p.pk3; p.file = rest(); parts.push_back(p); }
+		}
+		if (file.empty() || opt.size() != 5 || sl.size() != S_COUNT || !LoadWing(file, pk3 != 0)) return false;
+		if (parts.size() != m_parts.size()) return false;		// the wing file was changed since
+		std::string missing;
+		for (size_t i = 0; i < parts.size(); i++)
+		{
+			m_parts[i].use = parts[i].use != 0; m_looks[i].look = (std::max)(0, (std::min)(parts[i].look, LOOK_COUNT - 1));
+			if (parts[i].file.empty() || (parts[i].file == m_looks[i].file && (parts[i].pk3 != 0) == m_looks[i].pk3)) continue;
+			bool b = g_bFromPk3; g_bFromPk3 = parts[i].pk3 != 0;
+			if (!SetTexture(m_looks[i], parts[i].file)) missing += "\n" + parts[i].file;
+			g_bFromPk3 = b;
+		}
+		m_turn = (float)turn;
+		for (int i = 0; i < 5; i++) CheckDlgButton(g_opt[i], opt[i] ? BST_CHECKED : BST_UNCHECKED);
+		for (int i = 0; i < S_COUNT; i++) SetPos(i, sl[i]);
+		if (!name.empty()) SetDlgItemText(IDW_NAME, name.c_str());
+		m_rev++; FillList(); Preview();
+		if (!missing.empty()) AfxMessageBox(("These pictures of the wings are not there any more, pick them again with Texture...:\n" + missing).c_str(), MB_ICONWARNING);
+		return true;
+	}
 
 	// ---- the new character's files. rev < 0: the final names
 	bool MakeFiles(const std::string &name, int rev, FileBundle_t &files, WingResult_t &R, std::string &err)
@@ -403,6 +454,7 @@ public:
 	{
 		KillTimer(TIMER_PREVIEW);
 		if (m_parts.empty()) return;
+		m_bDirty = true;
 		if (!OnScreenIsOurs()) { Info("Another model was opened. Close this window and open the Wing Clipper again for it."); return; }
 		CWaitCursor wait;
 		FileBundle_t files; WingResult_t R; std::string err, name = "ms_wing_preview";
@@ -444,6 +496,7 @@ public:
 		bool ok = Pk3Out_Save("", files, PK3OUT_ADDON, addon, report);
 		if (ok)
 		{
+			m_bDirty = false;
 			report += "\n\nIn game: /model " + name + " in the console, or pick it in the character menu.\n\n"
 				"It has a skeleton of its own with wing joints, so nothing of the game or of the original character is changed; deleting the pk3 undoes it. "
 				"The textures of the body still come from '" + m_model + "', so keep that installed. The wings beat while the character moves; standing poses are too short for a beat.";
@@ -462,7 +515,11 @@ public:
 		Pk3_SetOverlay("clip", FileBundle_t()); KillAllShaderFiles();
 		if (ours) { Show(m_origPath); if (m_seq.empty()) Model_Sequence_UnLock(Model_GetPrimaryHandle(), true); }
 	}
-	virtual void OnCancel() { Restore(); m_lay.SaveRect(this); DestroyWindow(); }
+	virtual void OnCancel()
+	{
+		if (m_bDirty && ::MessageBox(m_hWnd, "The wings are not saved as a character yet, and how you placed them would be lost.\n\nClose anyway?", "Wing Clipper", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) return;
+		Restore(); m_lay.SaveRect(this); DestroyWindow();
+	}
 	virtual void OnOK() {}
 	virtual void PostNcDestroy();
 	DECLARE_MESSAGE_MAP()
@@ -541,6 +598,24 @@ void WingClip_Show(CWnd *pParent)
 	g_pClip = p;
 	p->ShowWindow(SW_SHOW);
 	Studio_Adopt(p, "Wing Clipper");
+}
+
+bool WingClip_IsDirty(void) { return g_pClip && g_pClip->m_bDirty; }
+bool WingClip_SaveNow(void) { if (WingClip_IsDirty()) g_pClip->OnSave(); return !WingClip_IsDirty(); }
+
+
+// the auto-save (session.cpp)
+bool WingClip_GetWork(std::string &text, std::string &model)
+{
+	if (!WingClip_IsDirty() || g_pClip->m_parts.empty()) return false;
+	text = g_pClip->Work(); model = g_pClip->m_origPath;
+	return true;
+}
+bool WingClip_RestoreWork(const std::string &text)
+{
+	if (WingClip_IsDirty()) return false;
+	WingClip_Show(AfxGetMainWnd());
+	return g_pClip && g_pClip->SetWork(text);
 }
 
 bool WingClip_IsPreview(void) { return g_pClip != NULL && !g_pClip->m_previewKey.empty() && Edit_ModelKey() == g_pClip->m_previewKey; }

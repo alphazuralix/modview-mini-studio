@@ -169,8 +169,18 @@ BOOL CModViewApp::InitInstance()
 */   
 
 	// Dispatch commands specified on the command line  (ignore this, try and avoid that crappy document class)
+	// A file given at the start is opened the way File > Open does it, once the window exists: if it can't be opened, the
+	// program says why and stays open (it used to close again).
+	CString strOpenFirst;
+	if (cmdInfo.m_nShellCommand == CCommandLineInfo::FileOpen)
+	{
+		strOpenFirst = cmdInfo.m_strFileName;
+		cmdInfo.m_nShellCommand = CCommandLineInfo::FileNew;
+		cmdInfo.m_strFileName.Empty();
+	}
 	if (!ProcessShellCommand(cmdInfo))
 		return FALSE;
+	if (!strOpenFirst.IsEmpty()) OpenDocumentFile(strOpenFirst);
 
 	if (gbStartMinimized)
 	{
@@ -217,8 +227,8 @@ BOOL CModViewApp::InitInstance()
 	// back to the main frame if a newer tag is found. Silent on failure
 	// (no network, etc) and skipped entirely for '-dev' builds.
 	{
-		extern void Updater_StartBackgroundCheck(CWnd *);
-		Updater_StartBackgroundCheck(m_pMainWnd);
+		extern void Updater_Start(CWnd *);		// first the note about the 64-bit version, if it is due
+		Updater_Start(m_pMainWnd);
 	}
 	/*
 extern void R_LoadQuaternionIndex(const char* filename);
@@ -264,6 +274,7 @@ protected:
 	//{{AFX_MSG(CAboutDlg)
 		// No message handlers
 	//}}AFX_MSG
+	afx_msg void OnLink(NMHDR *, LRESULT *pResult) { *pResult = 0; ::ShellExecuteA(m_hWnd, "open", MODVIEW3_URL, NULL, NULL, SW_SHOWNORMAL); }
 	DECLARE_MESSAGE_MAP()
 };
 
@@ -287,7 +298,7 @@ BOOL CAboutDlg::OnInitDialog()
 	// (-DMODVIEW_VERSION_STRING=1.0.0) display the right number without
 	// touching the .rc by hand.
 	CString sVersion, sCredit;
-	sVersion.Format("%s version %s", MODVIEW_PRODUCT_NAME, MODVIEW_VERSION_STRING);
+	sVersion.Format("%s version %s, %s", MODVIEW_PRODUCT_NAME, MODVIEW_VERSION_STRING, MODVIEW_BITS);
 	sCredit = "Built on ModView 3 by Milamber. Originally written by Ste Cork (+ MFC help from Mike Crowns)";
 	SetDlgItemText(IDC_ABOUT_VERSION, sVersion);
 	SetDlgItemText(IDC_ABOUT_CREDIT, sCredit);
@@ -295,6 +306,8 @@ BOOL CAboutDlg::OnInitDialog()
 }
 
 BEGIN_MESSAGE_MAP(CAboutDlg, CDialog)
+	ON_NOTIFY(NM_CLICK, IDC_ABOUT_LINK, OnLink)
+	ON_NOTIFY(NM_RETURN, IDC_ABOUT_LINK, OnLink)
 	//{{AFX_MSG_MAP(CAboutDlg)
 		// No message handlers
 	//}}AFX_MSG_MAP
@@ -303,6 +316,7 @@ END_MESSAGE_MAP()
 // App command to run the dialog
 void CModViewApp::OnAppAbout()
 {
+	INITCOMMONCONTROLSEX ic = { sizeof(ic), ICC_LINK_CLASS }; ::InitCommonControlsEx(&ic);
 	CAboutDlg aboutDlg;
 	aboutDlg.DoModal();
 }

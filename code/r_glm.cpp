@@ -184,7 +184,7 @@ qboolean R_LoadMDXM( model_t *mod, void *buffer, const char *mod_name ) {
 //MODVIEWREM	shader_t			*sh;
 	mdxmSurfHierarchy_t	*surfInfo;
 
-#ifndef _M_IX86
+#if 0		// byte swapping for big-endian machines, for an older version of the format
 	int					k;
 	int					frameSize;
 	mdxmTag_t			*tag;
@@ -305,7 +305,7 @@ qboolean R_LoadMDXM( model_t *mod, void *buffer, const char *mod_name ) {
 		}
 
 		// find the next surface
-		surfInfo = (mdxmSurfHierarchy_t *)( (byte *)surfInfo + (int)( &((mdxmSurfHierarchy_t *)0)->childIndexes[ surfInfo->numChildren ] ));
+		surfInfo = (mdxmSurfHierarchy_t *)( (byte *)surfInfo + (int)(size_t)( &((mdxmSurfHierarchy_t *)0)->childIndexes[ surfInfo->numChildren ] ));
   	}
 
 
@@ -357,7 +357,7 @@ qboolean R_LoadMDXM( model_t *mod, void *buffer, const char *mod_name ) {
 			mod->mdxmsurf[l][i] = surf;
 
 			// register the shaders
-#ifndef _M_IX86
+#if 0		// byte swapping for big-endian machines, for an older version of the format
 //
 // optimisation, we don't bother doing this for standard intel case since our data's already in that format...
 //
@@ -412,7 +412,7 @@ qboolean R_LoadMDXM( model_t *mod, void *buffer, const char *mod_name ) {
 		lod = (mdxmLOD_t *)( (byte *)lod + lod->ofsEnd );
 	}
 
-#ifndef _M_IX86
+#if 0		// byte swapping for big-endian machines, for an older version of the format
 //
 // optimisation, we don't bother doing this for standard intel case since our data's already in that format...
 //
@@ -437,7 +437,7 @@ qboolean R_LoadMDXA( model_t *mod, void *buffer, const char *mod_name ) {
 	int					version;
 	int					size;
 
-#ifndef _M_IX86
+#if 0		// byte swapping for big-endian machines, for an older version of the format
 	int					j, k, i;
 	int					frameSize;
 	mdxaFrame_t			*cframe;
@@ -622,7 +622,7 @@ void G2_GetSurfaceList (qhandle_t model, surfaceInfo_t *slist)
 			G2_SetSurfaceOnOff(model, slist, surf->name, SURF_ON, i);
 		}
 		// find the next surface
-  		surf = (mdxmSurfHierarchy_t *)( (byte *)surf + (int)( &((mdxmSurfHierarchy_t *)0)->childIndexes[ surf->numChildren ] ));
+  		surf = (mdxmSurfHierarchy_t *)( (byte *)surf + (int)(size_t)( &((mdxmSurfHierarchy_t *)0)->childIndexes[ surf->numChildren ] ));
   		surface =(mdxmSurface_t *)( (byte *)surface + surface->ofsEnd );
 	}
 }

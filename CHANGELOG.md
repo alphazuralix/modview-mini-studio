@@ -6,13 +6,27 @@ and NOTICE.md for the project's history.
 ModView Mini-Studio grew out of ModView 3.1 and starts its own numbering at
 1.0.0. The 3.x sections below are ModView 3's.
 
-## [Unreleased]
+## [2.2.0] - 2026-12-25
 
 - **Wing Clipper** (Studio > Wing Clipper, toolbar Wing Clipper): put wings from your own model file (`.obj`, `.glm` or `.md3`) on a character and make them flap. Sliders for size, place, tilt and the beat, with a live preview; saved as a new character with a skeleton of its own, so other models are not affected.
 - **Animation editor** (Studio > Animation editor, toolbar Animations), first version: pick an animation and a body part, set keys with sliders, watch it play next to the original, and put it in the game for that character only. Work can be kept in a `.msanim` file.
 - **Shaders in plain words**: write "blue glow around the body, slow pulse" in the shader editor and press Turn into a shader. The pictures the effects need are made for you and saved along with the shader.
+- **TUTORIAL.md:** three new worked examples on Kyle with pictures: a glow written in plain words, flapping wings (with an example wing to download) and a changed run.
+- **Mini-Studio is a 64-bit program now.** Releases come as `windows-x64` (the standard one) and `windows-x86` (for a 32-bit Windows, for Wine, or if you prefer it). The 64-bit version says so when it starts, with a **Don't remind me again** tick, and **Help > Download the 32-bit Version...** gets the other one at any time (the 64-bit one from the 32-bit version). Updates stay with the version you use. **On a 32-bit Windows, don't use the built-in update of 2.1.1 or older:** it would put the 64-bit version in place, so download the `windows-x86` zip by hand this once.
+- **Wing Clipper work is auto-saved** too: after a crash the wing file, its textures and every slider come back.
+- **Studio toolbar:** when the buttons don't fit, arrows at both ends (or the mouse wheel) step through them, and in a narrow window the bar goes to a row of its own. **Icons instead of names** is a setting now (File > Settings > Toolbar). Drag the bar by the dots at its start to any edge or let it float, or pick the place from Studio > Studio toolbar or a right-click on it; it stays there the next time. **Reset layout** puts it back.
+- **New start-up screen** with the program's own name and version, and a link to ModView 3 by Milamber, which it is built upon. The link is in Help > About too.
+- **BUGS.md:** every bug fixed so far, and what is still open.
 - The shader editor starts with the texture the model's torso wears.
 - **Fixed:** models inside pk3s had no animation names, because `animation.cfg`, `animevents.cfg` and `.frames` files were only read as loose files.
+- **Fixed: damaged files no longer end the program.** Cut-short or damaged models, skeletons, `.md3`s, TGA, JPG, PNG, BMP and PCX textures, pk3s, `.msanim` and wing files are looked over before they are used and reported in plain words, and the program stays open (also when the damaged model is the one it was started with). Texture, skin and animation names of any length are safe, and a texture path longer than the game's 63 characters no longer opens one error box after another.
+- **Fixed: progressive JPG textures ended the program.** They are read now. A texture problem found while the model is being drawn can't crash it any more either: the window behind the error box started a second drawing inside the unfinished one.
+- **Fixed: closing asks about the animation editor and the Wing Clipper too.** Unsaved keys and wings were dropped without a question. Animation keys are also in the auto-save now, so they come back after a crash.
+- **Fixed: the built-in update could fail without a word** if "ModView will now close" was left open for half a minute. The new version is now put in place when the program really closes, works in folders with accents or a % in their name, says so when it can't, and an incomplete download is never installed.
+- **Fixed:** a layers file whose list of surfaces was longer than 4096 characters lost the rest of it when opened.
+- Loose files, shader fixes, layers files, animation work and the remembered scenes are written to a second file first, so a full disk can't destroy the old one. Shader files that can't be read are skipped instead of stopping the rest. A pk3 that would pass the format's limits (65,535 files, 2 GB) is refused instead of written broken.
+- **Fixed:** opening a file with a very long path in Notepad could crash the program.
+- **Fixed:** closing the main window while a tool in its own window was still asking something could crash the program. The open question comes to the front instead.
 
 ## [2.1.1] - 2026-12-20
 

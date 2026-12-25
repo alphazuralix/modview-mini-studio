@@ -28,8 +28,8 @@ struct V3 { float x, y, z; };
 V3 operator-(const V3 &a, const V3 &b) { V3 r = { a.x - b.x, a.y - b.y, a.z - b.z }; return r; }
 V3 Cross(const V3 &a, const V3 &b) { V3 r = { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; return r; }
 
-int   RdI(const std::string &s, size_t o) { int v = 0; if (o + 4 <= s.size()) memcpy(&v, s.data() + o, 4); return v; }
-float RdF(const std::string &s, size_t o) { float v = 0; if (o + 4 <= s.size()) memcpy(&v, s.data() + o, 4); return v; }
+int   RdI(const std::string &s, size_t o) { int v = 0; if (o < s.size() && s.size() - o >= 4) memcpy(&v, s.data() + o, 4); return v; }
+float RdF(const std::string &s, size_t o) { float v = 0; if (o < s.size() && s.size() - o >= 4) memcpy(&v, s.data() + o, 4); return v; }
 void  PutI(std::string &s, int v) { s.append((const char *)&v, 4); }
 void  PutF(std::string &s, float v) { s.append((const char *)&v, 4); }
 void  PutS(std::string &s, const std::string &t, size_t n) { std::string p = t.substr(0, n - 1); p.resize(n, '\0'); s += p; }
@@ -140,7 +140,7 @@ bool LoadMd3(const std::string &d, std::vector<WingPart_t> &parts, std::string &
 	{
 		if (o + 108 > d.size()) { err = "This .md3 is damaged."; return false; }
 		WingPart_t p; p.name = CStr(d, o + 4, 64); int ns = RdI(d, o + 76), nv = RdI(d, o + 80), nt = RdI(d, o + 84), ot = RdI(d, o + 88), os = RdI(d, o + 92), ou = RdI(d, o + 96), ov = RdI(d, o + 100), oe = RdI(d, o + 104);
-		if (nv <= 0 || nt < 0 || nv > 100000 || nt > 200000 || o + ov + 8 * (size_t)nv > d.size() || o + ot + 12 * (size_t)nt > d.size() || o + ou + 8 * (size_t)nv > d.size() || oe <= 0) { err = "This .md3 is damaged."; return false; }
+		if (nv <= 0 || nt < 0 || nv > 100000 || nt > 200000 || o + ov + 8 * (size_t)nv > d.size() || o + ot + 12 * (size_t)nt > d.size() || o + ou + 8 * (size_t)nv > d.size() || ot < 0 || ou < 0 || ov < 0 || os < 0 || oe <= 0) { err = "This .md3 is damaged."; return false; }
 		if (ns > 0) p.texture = CStr(d, o + os, 64);
 		for (int k = 0; k < nv; k++) { short v[3]; memcpy(v, d.data() + o + ov + 8 * k, 6); for (int c = 0; c < 3; c++) p.xyz.push_back(v[c] / 64.0f); p.uv.push_back(RdF(d, o + ou + 8 * k)); p.uv.push_back(RdF(d, o + ou + 8 * k + 4)); }
 		for (int k = 0; k < 3 * nt; k++) { int v = RdI(d, o + ot + 4 * k); if (v < 0 || v >= nv) { err = "This .md3 is damaged."; return false; } p.tri.push_back(v); }
@@ -311,6 +311,13 @@ bool Wing_Load(const std::string &extIn, const std::string &data, const std::str
 	if (!ok) { parts.clear(); return false; }
 	for (size_t i = 0; i < parts.size(); ) if (parts[i].tri.empty()) parts.erase(parts.begin() + i); else i++;
 	if (parts.empty()) { err = "There are no faces in this file."; return false; }
+	for (size_t i = 0; i < parts.size(); i++)
+	{
+		bool fine = true;		// (written so that "nan" fails too)
+		for (size_t k = 0; k < parts[i].xyz.size(); k++) fine = fine && fabsf(parts[i].xyz[k]) < 1e6f;
+		for (size_t k = 0; k < parts[i].uv.size(); k++) fine = fine && fabsf(parts[i].uv[k]) < 1e6f;
+		if (!fine) { err = "This file is damaged: '" + parts[i].name.substr(0, 80) + "' has points that are not numbers."; parts.clear(); return false; }
+	}
 	return true;
 }
 
@@ -329,6 +336,7 @@ bool Wing_Build(const std::string &glm, const std::string &gla, const std::strin
 
 	// ---- the model apart
 	int nl = RdI(glm, 144), olod = RdI(glm, 148), ns = RdI(glm, 152), ohier = RdI(glm, 156);
+	if (nl < 1 || nl > 10 || ns < 1 || ns > 1000 || olod < 164 || ohier < 164) { err = "The model file is damaged."; return false; }
 	std::vector<Hier_t> H; size_t p = ohier; int torso = -1;
 	for (int i = 0; i < ns; i++)
 	{
@@ -344,7 +352,7 @@ bool Wing_Build(const std::string &glm, const std::string &gla, const std::strin
 	for (int l = 0; l < nl; l++)
 	{
 		std::vector<std::string> v; int size = RdI(glm, at);
-		for (int i = 0; i < ns; i++) { size_t s = at + 4 + RdI(glm, at + 4 + 4 * i); int n = RdI(glm, s + 36); if (n <= 0 || s + n > glm.size()) { err = "The model file is damaged."; return false; } v.push_back(glm.substr(s, n)); }
+		for (int i = 0; i < ns; i++) { size_t s = at + 4 + RdI(glm, at + 4 + 4 * i); int n = RdI(glm, s + 36); if (n <= 0 || s > glm.size() || (size_t)n > glm.size() - s) { err = "The model file is damaged."; return false; } v.push_back(glm.substr(s, n)); }
 		lods.push_back(v); at += size;
 	}
 	// how far back the body reaches where the wings join

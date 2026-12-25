@@ -12,6 +12,8 @@
 #include <wininet.h>
 #include <shellapi.h>
 #include <process.h>
+#include <string>
+#include <vector>
 
 #pragma comment(lib, "wininet.lib")
 
@@ -142,43 +144,53 @@ static bool json_find_string(const char *src, const char *key, char *out, int ou
 }
 
 
-// Extract the first assets[] entry's browser_download_url / name.
-static bool json_find_first_asset(const char *src, char *outUrl, int outUrlSize,
-								   char *outName, int outNameSize)
+// How this version and the other one are called in the names of a release's zips. An update stays with the version the
+// user picked.
+#ifdef _WIN64
+#define ARCH_OWN		"x64"
+#define ARCH_OTHER		"x86"
+#define BITS_OTHER		"32-bit"
+#else
+#define ARCH_OWN		"x86"
+#define ARCH_OTHER		"x64"
+#define BITS_OTHER		"64-bit"
+#endif
+
+
+// The browser_download_url / name of the assets[] entry with psWant in its name.
+static bool json_find_asset(const char *src, const char *psWant, char *outUrl, int outUrlSize,
+							 char *outName, int outNameSize)
 {
-	const char *pAssets = strstr(src, "\"assets\"");
-	if (!pAssets) return false;
-	// Find the first '{' after the "assets": [ marker
-	const char *pArr = strchr(pAssets, '[');
-	if (!pArr) return false;
-	const char *pFirst = strchr(pArr, '{');
-	if (!pFirst) return false;
+	const char *p = strstr(src, "\"assets\"");
+	if (!p || (p = strchr(p, '[')) == NULL) return false;
+	p++;
 
-	// Bound the search to the first asset object (find matching '}')
-	int depth = 1;
-	const char *pEnd = pFirst + 1;
-	while (*pEnd && depth > 0) {
-		if (*pEnd == '{') depth++;
-		else if (*pEnd == '}') depth--;
-		if (depth == 0) break;
-		pEnd++;
+	outUrl[0] = outName[0] = '\0';
+	for (;;) {
+		p += strspn(p, " \t\r\n,");
+		if (*p != '{') break;		// the end of the list
+
+		// one asset object, up to its own '}'
+		int depth = 0;
+		bool bString = false;
+		const char *pEnd = p;
+		for (; *pEnd; pEnd++) {
+			if (bString) { if (*pEnd == '\\' && pEnd[1]) pEnd++; else if (*pEnd == '"') bString = false; continue; }
+			if (*pEnd == '"') bString = true;
+			else if (*pEnd == '{') depth++;
+			else if (*pEnd == '}' && --depth == 0) break;
+		}
+		if (!*pEnd || pEnd - p > 32768) break;
+
+		std::string one(p, pEnd - p + 1);		// so the searches don't wander into the next asset
+		std::vector<char> url(outUrlSize), name(outNameSize);
+		if (json_find_string(one.c_str(), "browser_download_url", &url[0], outUrlSize)) {
+			json_find_string(one.c_str(), "name", &name[0], outNameSize);
+			if (strstr(&name[0], psWant)) { memcpy(outUrl, &url[0], outUrlSize); memcpy(outName, &name[0], outNameSize); return true; }
+		}
+		p = pEnd + 1;
 	}
-
-	int len = (int)(pEnd - pFirst);
-	if (len <= 0 || len > 32768) return false;
-
-	// Copy into a scratch buffer so the key searches don't wander past
-	// the first asset.
-	char *scratch = (char *)malloc(len + 1);
-	if (!scratch) return false;
-	memcpy(scratch, pFirst, len);
-	scratch[len] = '\0';
-
-	bool ok = json_find_string(scratch, "browser_download_url", outUrl, outUrlSize);
-	json_find_string(scratch, "name", outName, outNameSize);
-
-	free(scratch);
-	return ok;
+	return false;
 }
 
 
@@ -345,8 +357,10 @@ bool Updater_FetchLatest(UpdaterLatestRelease *pOut, char *outError, int outErro
 
 	bool bOkTag      = json_find_string(psJson, "tag_name", pOut->sTagName, sizeof(pOut->sTagName));
 	bool bOkRelUrl   = json_find_string(psJson, "html_url", pOut->sReleaseUrl, sizeof(pOut->sReleaseUrl));
-	bool bOkAsset    = json_find_first_asset(psJson, pOut->sAssetUrl, sizeof(pOut->sAssetUrl),
+	bool bOkAsset    = json_find_asset(psJson, ARCH_OWN, pOut->sAssetUrl, sizeof(pOut->sAssetUrl),
 											  pOut->sAssetName, sizeof(pOut->sAssetName));
+
+	json_find_asset(psJson, ARCH_OTHER, pOut->sOtherUrl, sizeof(pOut->sOtherUrl), pOut->sOtherName, sizeof(pOut->sOtherName));
 
 	free(psJson);
 
@@ -399,15 +413,24 @@ static bool download_asset(const char *psUrl, char *outZipPath, int outZipSize)
 	FILE *f = fopen(outZipPath, "wb");
 	if (!f) { InternetCloseHandle(hUrl); InternetCloseHandle(hSession); return false; }
 
+	// only a complete file counts: an error page, a dropped connection or a full disk must not be installed
+	DWORD dwStatus = 0, dwTotal = 0, dwLen = sizeof(DWORD), dwGot = 0, dwRead = 0;
+	bool bOk = HttpQueryInfoA(hUrl, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER, &dwStatus, &dwLen, NULL) && dwStatus == 200;
+	dwLen = sizeof(DWORD);
+	if (!HttpQueryInfoA(hUrl, HTTP_QUERY_CONTENT_LENGTH | HTTP_QUERY_FLAG_NUMBER, &dwTotal, &dwLen, NULL)) dwTotal = 0;
 	char buf[8192];
-	DWORD dwRead;
-	while (InternetReadFile(hUrl, buf, sizeof(buf), &dwRead) && dwRead > 0) {
-		fwrite(buf, 1, dwRead, f);
+	while (bOk) {
+		if (!InternetReadFile(hUrl, buf, sizeof(buf), &dwRead)) { bOk = false; break; }
+		if (!dwRead) break;
+		if (fwrite(buf, 1, dwRead, f) != dwRead) bOk = false;
+		dwGot += dwRead;
 	}
-	fclose(f);
+	if (fclose(f) != 0) bOk = false;
+	if (!dwGot || (dwTotal && dwGot != dwTotal)) bOk = false;
 	InternetCloseHandle(hUrl);
 	InternetCloseHandle(hSession);
-	return true;
+	if (!bOk) DeleteFileA(outZipPath);
+	return bOk;
 }
 
 
@@ -441,6 +464,15 @@ static bool extract_zip(const char *psZipPath, const char *psOutDir)
 }
 
 
+// a path as it has to be written inside a batch file
+static CString bat_path(const char *psPath)
+{
+	CString s(psPath);
+	s.Replace("%", "%%");
+	return s;
+}
+
+
 // Generates and launches a batch script that waits for the running exe
 // to exit, copies the new exe into place, restarts it, and self-deletes.
 // Returns true on success; the caller should then exit the process.
@@ -463,6 +495,7 @@ static bool launch_replace_script(const char *psNewExe, const char *psInstalledE
 	// idiom for a batch script deleting itself on exit.
 	fprintf(f,
 		"@echo off\r\n"
+		"chcp %u >nul\r\n"			// the paths below are in this code page, not in the console's
 		"setlocal\r\n"
 		"set TRIES=0\r\n"
 		":wait\r\n"
@@ -470,21 +503,21 @@ static bool launch_replace_script(const char *psNewExe, const char *psInstalledE
 		"copy /Y \"%s\" \"%s\" >nul 2>&1\r\n"
 		"if not errorlevel 1 goto launch\r\n"
 		"set /a TRIES+=1\r\n"
-		"if %%TRIES%% LSS 30 goto wait\r\n"
-		"echo ModView update failed: could not overwrite \"%s\".\r\n"
-		"pause\r\n"
+		"if %%TRIES%% LSS 60 goto wait\r\n"
+		// this console is hidden, so the message needs a window of its own
+		"start \"ModView update\" cmd /c \"echo The update could not be installed, because the program file is in use or may not be written.&echo Close every ModView window and try the update again.&pause\"\r\n"
 		"goto cleanup\r\n"
 		":launch\r\n"
 		"start \"\" \"%s\"\r\n"
 		":cleanup\r\n"
 		"del \"%s\" >nul 2>&1\r\n"
 		"(goto) 2>nul & del \"%%~f0\"\r\n",
-		psNewExe, psInstalledExe,	// copy source / dest
-		psInstalledExe,				// error message target
-		psInstalledExe,				// relaunch
-		psNewExe);					// cleanup of staged exe
+		GetACP(),
+		(LPCSTR)bat_path(psNewExe), (LPCSTR)bat_path(psInstalledExe),	// copy source / dest
+		(LPCSTR)bat_path(psInstalledExe),								// relaunch
+		(LPCSTR)bat_path(psNewExe));									// cleanup of staged exe
 
-	fclose(f);
+	if (fclose(f) != 0) return false;
 
 	// Fire-and-forget the batch. CREATE_NO_WINDOW gives it a console that
 	// isn't displayed, which its children then inherit.
@@ -518,10 +551,26 @@ static bool launch_replace_script(const char *psNewExe, const char *psInstalledE
 }
 
 
+// Downloaded and unpacked, waiting for the program to close. The replace script is only started then: it gives up after
+// a minute, and the user may take longer than that over the "unsaved work" question (or decide to keep working).
+static CString g_strStagedExe;
+
+void Updater_InstallStaged(void)
+{
+	if (g_strStagedExe.IsEmpty()) return;
+	char sInstalled[MAX_PATH];
+	get_exe_path(sInstalled, sizeof(sInstalled));
+	CString sNew = g_strStagedExe;
+	g_strStagedExe.Empty();
+	if (!launch_replace_script(sNew, sInstalled))
+		::MessageBox(NULL, "The update could not be installed: the update helper did not start.", "ModView Update", MB_OK | MB_ICONEXCLAMATION);
+}
+
+
 static bool install_from_asset(const UpdaterLatestRelease *pRel, CString &outError)
 {
 	if (!pRel->sAssetUrl[0]) {
-		outError = "Release has no downloadable asset attached.";
+		outError = "This release has no " MODVIEW_BITS " download. Look at the release page.";
 		return false;
 	}
 
@@ -554,14 +603,7 @@ static bool install_from_asset(const UpdaterLatestRelease *pRel, CString &outErr
 		return false;
 	}
 
-	char sInstalled[MAX_PATH];
-	get_exe_path(sInstalled, sizeof(sInstalled));
-
-	if (!launch_replace_script(sNewExe, sInstalled)) {
-		outError = "Could not launch the update helper.";
-		return false;
-	}
-
+	g_strStagedExe = sNewExe;
 	return true;
 }
 
@@ -652,7 +694,7 @@ static void show_update_dialog(CWnd *pParent, const UpdaterLatestRelease &rel)
 		CString err;
 		if (install_from_asset(&rel, err)) {
 			::MessageBox(pParent ? pParent->GetSafeHwnd() : NULL,
-						 "The update has been staged. ModView will now close and restart.",
+						 "The update is ready. ModView will now close and restart.\n\n(If you choose to keep working, it is installed when you close ModView.)",
 						 "ModView Update", MB_OK | MB_ICONINFORMATION);
 			if (AfxGetMainWnd()) AfxGetMainWnd()->PostMessage(WM_CLOSE);
 		} else {
@@ -693,6 +735,117 @@ void Updater_CheckAndPromptInteractive(CWnd *pParent)
 	}
 
 	show_update_dialog(pParent, rel);
+}
+
+
+// =============================================================================
+// The other version: 32-bit / 64-bit
+// =============================================================================
+
+void Updater_DownloadOther(CWnd *pParent)
+{
+	HWND hWnd = pParent ? pParent->GetSafeHwnd() : NULL;
+	const char *psTitle = "Download the " BITS_OTHER " version";
+#ifndef _WIN64
+	SYSTEM_INFO si;
+	GetNativeSystemInfo(&si);
+	if (si.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_INTEL &&
+		::MessageBox(hWnd, "This Windows is 32-bit, so the 64-bit version won't start on it.\n\nDownload it anyway?", psTitle, MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION) != IDYES) return;
+#endif
+
+	UpdaterLatestRelease rel;
+	char sErr[256] = {0};
+	{
+		CWaitCursor wait;
+		if (!Updater_FetchLatest(&rel, sErr, sizeof(sErr))) {
+			::MessageBox(hWnd, sErr, psTitle, MB_OK | MB_ICONEXCLAMATION);
+			return;
+		}
+	}
+	if (!rel.sOtherUrl[0]) {
+		CString s;
+		s.Format("The latest release (%s) has no " BITS_OTHER " version.\n\nOpen its page on GitHub?", rel.sTagName);
+		if (::MessageBox(hWnd, s, psTitle, MB_YESNO | MB_ICONINFORMATION) == IDYES)
+			ShellExecuteA(NULL, "open", rel.sReleaseUrl, NULL, NULL, SW_SHOWNORMAL);
+		return;
+	}
+
+	CFileDialog dlg(FALSE, "zip", rel.sOtherName, OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR,
+					"Zip files (*.zip)|*.zip||", pParent);
+	dlg.m_ofn.lpstrTitle = psTitle;
+	if (dlg.DoModal() != IDOK) return;
+	CString sTo = dlg.GetPathName();
+
+	// to a temporary file first, so that a broken download can't replace a good file
+	bool bOk = false, bSaved = false;
+	{
+		CWaitCursor wait;
+		char sZip[MAX_PATH];
+		bOk = download_asset(rel.sOtherUrl, sZip, sizeof(sZip));
+		if (bOk) { bSaved = CopyFileA(sZip, sTo, FALSE) != 0; DeleteFileA(sZip); }
+	}
+	if (!bOk || !bSaved) {
+		CString s;
+		if (!bOk) s = "The download didn't work. Try again later, or get it from the release page on GitHub.";
+		else s.Format("The file could not be saved here:\n%s", (LPCSTR)sTo);
+		::MessageBox(hWnd, s, psTitle, MB_OK | MB_ICONEXCLAMATION);
+		return;
+	}
+	CString s;
+	s.Format("Saved: %s\n\nUnpack it into a folder of its own and start " MODVIEW_EXE_NAME " there. This version stays as it is.\n\n"
+			 "Show the file in its folder?", (LPCSTR)sTo);
+	if (::MessageBox(hWnd, s, psTitle, MB_YESNO | MB_ICONINFORMATION) == IDYES)
+		ShellExecuteA(NULL, "open", "explorer.exe", "/select,\"" + sTo + "\"", NULL, SW_SHOWNORMAL);
+}
+
+
+#ifdef _WIN64
+#define UPDATER_PROFILE_NOBITS	"No64BitNote"
+
+class CBitsDlg : public CDialog
+{
+public:
+	CBitsDlg(CWnd *pParent) : CDialog(IDD_BITS_DIALOG, pParent), m_bDownload(false) {}
+	bool m_bDownload;
+	DECLARE_MESSAGE_MAP()
+protected:
+	void Keep()  { if (IsDlgButtonChecked(IDC_BITS_NOREMIND)) AfxGetApp()->WriteProfileInt(UPDATER_PROFILE_SECTION, UPDATER_PROFILE_NOBITS, 1); }
+	virtual void OnOK()     { Keep(); CDialog::OnOK(); }
+	virtual void OnCancel() { Keep(); CDialog::OnCancel(); }
+	afx_msg void OnDownload() { m_bDownload = true; OnOK(); }
+};
+
+BEGIN_MESSAGE_MAP(CBitsDlg, CDialog)
+	ON_BN_CLICKED(IDC_BITS_DOWNLOAD, OnDownload)
+END_MESSAGE_MAP()
+
+#define TIMER_BITS_NOTE		0x5E58
+
+static void CALLBACK BitsNoteTimerProc(HWND hWnd, UINT, UINT_PTR id, DWORD)
+{
+	// wait until no dialog (pk3 browser, release notes, ...) holds the main window
+	if (!::IsWindowEnabled(hWnd) || !::IsWindowVisible(hWnd) || ::IsIconic(hWnd)) return;
+	::KillTimer(hWnd, id);
+	CWnd *pMain = CWnd::FromHandle(hWnd);
+	CBitsDlg dlg(pMain);
+	dlg.DoModal();
+	if (!::IsWindow(hWnd)) return;
+	if (dlg.m_bDownload) Updater_DownloadOther(pMain);
+	Updater_StartBackgroundCheck(pMain);
+}
+#endif
+
+
+void Updater_Start(CWnd *pMainWnd)
+{
+	if (!pMainWnd) return;
+#ifdef _WIN64
+	if (!AfxGetApp()->GetProfileInt(UPDATER_PROFILE_SECTION, UPDATER_PROFILE_NOBITS, 0)) {
+		::SetTimer(pMainWnd->GetSafeHwnd(), TIMER_BITS_NOTE, 300, BitsNoteTimerProc);
+		return;
+	}
+#endif
+	Updater_StartBackgroundCheck(pMainWnd);
 }
 
 

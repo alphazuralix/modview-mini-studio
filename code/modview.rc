@@ -80,7 +80,6 @@ IDR_MAINFRAME           BITMAP                  "res\\Toolbar.bmp"
 
 IDR_SHADER_TOOLBAR      BITMAP                  "res\\shader_toolbar.bmp"
 
-IDB_SPLASH              BITMAP                  "res\\Splsh16.bmp"
 
 // Bundled saber blade textures for the custom/RGB color path. These live in
 // the exe so ModView ships with working RGB sabers even when the active
@@ -249,6 +248,11 @@ BEGIN
     POPUP "&Help"
     BEGIN
         MENUITEM "&Check for Updates...",       ID_HELP_CHECKFORUPDATES
+#ifdef MODVIEW_X64
+        MENUITEM "&Download the 32-bit Version...", ID_HELP_OTHERBITS
+#else
+        MENUITEM "&Download the 64-bit Version...", ID_HELP_OTHERBITS
+#endif
         MENUITEM SEPARATOR
         MENUITEM "&About ModView Mini-Studio...", ID_APP_ABOUT
     END
@@ -549,8 +553,9 @@ BEGIN
     LTEXT           "ModView Mini-Studio",IDC_ABOUT_VERSION,41,10,290,8,SS_NOPREFIX
     LTEXT           "Copyright (C) 2000 .. 2002 Raven Software",IDC_STATIC,41,41,187,8
     DEFPUSHBUTTON   "OK",IDOK,145,82,50,14,WS_GROUP
-    LTEXT           "3.0 Created by Milamber. Originally Written by Ste Cork (+ MFC help from Mike Crowns)",IDC_ABOUT_CREDIT,41,25,290,8
+    LTEXT           "3.0 Created by Milamber. Originally Written by Ste Cork (+ MFC help from Mike Crowns)",IDC_ABOUT_CREDIT,41,23,275,17
     LTEXT           "Current formats supported:            Ghoul2  ( .GLM / .GLA )",IDC_STATIC,41,54,183,8
+    CONTROL         "ModView 3: <a>github.com/Milamber0/ModView</a>",IDC_ABOUT_LINK,"SysLink",WS_TABSTOP,41,67,250,9
 END
 
 IDD_DIALOG_GETSTRING DIALOG 0, 0, 254, 105
@@ -609,6 +614,18 @@ BEGIN
     PUSHBUTTON      "Install Now",IDC_UPDATE_INSTALL,7,92,74,22,BS_DEFPUSHBUTTON
     PUSHBUTTON      "Open Release Page",IDC_UPDATE_OPENPAGE,91,92,80,22
     PUSHBUTTON      "Later",IDC_UPDATE_LATER,181,92,72,22
+END
+
+IDD_BITS_DIALOG DIALOGEX 0, 0, 262, 118
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "ModView Mini-Studio, 64-bit"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT           "You are using the 64-bit version of ModView Mini-Studio.",-1,9,9,244,10
+    LTEXT           "If you prefer the 32-bit version, or this one gives you trouble, you can download it here. It is also in the Help menu, so you can get it at any time. Both do the same things and share their settings.",-1,9,24,244,36
+    AUTOCHECKBOX    "&Don't remind me again",IDC_BITS_NOREMIND,9,68,150,10
+    PUSHBUTTON      "Download the &32-bit Version...",IDC_BITS_DOWNLOAD,9,92,126,18
+    DEFPUSHBUTTON   "OK",IDOK,193,92,60,18
 END
 
 IDD_WHATSNEW DIALOGEX 0, 0, 340, 252
@@ -1046,6 +1063,7 @@ BEGIN
     ID_VIEW_ENTITYCOLOR     "Pick an entity tint color for the model\nEntity Color"
     ID_VIEW_DYNAMICGLOW     "Toggle dynamic glow post-process\nDynamic Glow"
     ID_VIEW_WEAPONS         "Attach weapons and configure lightsaber blades\nWeapons && Sabers"
+    ID_HELP_OTHERBITS       "Download the 32-bit or 64-bit version from GitHub\nOther Version"
     ID_HELP_CHECKFORUPDATES "Check GitHub for a newer ModView release\nCheck for Updates"
 END
 

@@ -104,13 +104,21 @@ std::string AnimKeys_ToText(const AnimEdits_t &E, const std::string &model)
 
 bool AnimKeys_FromText(const std::string &t, AnimEdits_t &E)
 {
-	AnimEdits_t out; size_t p = 0;
+	AnimEdits_t out; size_t p = 0, cur = 0;
 	while (p < t.size())
 	{
 		size_t e = t.find('\n', p); if (e == std::string::npos) e = t.size();
-		std::string l = t.substr(p, e - p); p = e + 1; char n[128]; int a, b, c; AnimKey_t k;
-		if (sscanf(l.c_str(), "animation %127s %d %d %d", n, &a, &b, &c) == 4) { AnimSeqEdit_t s; s.name = n; s.first = a; s.count = b; s.loop = c != 0; if (a < 0 || b <= 0) return false; out.push_back(s); }
-		else if (sscanf(l.c_str(), "key %127s %d %f %f %f %f %f %f", n, &a, &k.v[0], &k.v[1], &k.v[2], &k.v[3], &k.v[4], &k.v[5]) == 8) { if (out.empty()) return false; out.back().bones[n][a] = k; }
+		std::string l = t.substr(p, e - p); p = e + 1; char n[128]; int a, b, c; AnimKey_t k; size_t i;
+		if (sscanf(l.c_str(), "animation %127s %d %d %d", n, &a, &b, &c) == 4) { AnimSeqEdit_t s; s.name = n; s.first = a; s.count = b; s.loop = c != 0; if (a < 0 || b <= 0) return false;
+			for (i = 0; i < out.size() && out[i].name != s.name; i++) {}
+			cur = i; if (i == out.size()) out.push_back(s); }		// the same animation twice: one entry with the keys of both
+		else if (sscanf(l.c_str(), "key %127s %d %f %f %f %f %f %f", n, &a, &k.v[0], &k.v[1], &k.v[2], &k.v[3], &k.v[4], &k.v[5]) == 8) 
+		{
+			if (out.empty()) return false;
+			bool ok = a >= 0 && a < out[cur].count; for (i = 0; i < 6; i++) ok = ok && k.v[i] >= -10000 && k.v[i] <= 10000;		// (false for "nan" too)
+			for (i = 0; n[i]; i++) n[i] = (char)tolower((unsigned char)n[i]);
+			if (ok) out[cur].bones[n][a] = k;
+		}
 	}
 	if (out.empty()) return false;
 	E = out;

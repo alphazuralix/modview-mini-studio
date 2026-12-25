@@ -157,7 +157,7 @@ static bool BMP_Open(LPCSTR psFilename, int iWidth, int iHeight)
 		CreatePath(psFilename);
 
 		fhBMP = fopen(psFilename,"wb");
-		if (!(int)fhBMP)
+		if (!fhBMP)
 			return false;
 	}
 	else
@@ -308,7 +308,7 @@ static bool BMP_FlipTrueColour(LPCSTR psFilename)
 
 // reopen it to flip it
 	fhBMP=fopen(psFilename,"rb");	// checked fopen
-	if (!(int)fhBMP)
+	if (!fhBMP)
 		return false;
 
 	fread	(&BMPFileHeader,sizeof(BMPFileHeader),1,fhBMP);
@@ -345,7 +345,7 @@ static bool BMP_FlipTrueColour(LPCSTR psFilename)
 	
 // rewrite it flipped
 	fhBMP=fopen(psFilename,"wb");	// checked fopen
-	if (!(int)fhBMP)
+	if (!fhBMP)
 		return false;
 	fwrite	(&BMPFileHeader,sizeof(BMPFileHeader),1,fhBMP);
 	fwrite	(&BMPInfoHeader,sizeof(BMPInfoHeader),1,fhBMP);

@@ -15,6 +15,8 @@ struct UpdaterLatestRelease {
 	char	sReleaseUrl[512];	// human-readable release page (html_url)
 	char	sAssetUrl[512];		// direct .zip download (browser_download_url)
 	char	sAssetName[128];	// e.g. "ModView-3.1-windows-x86.zip"
+	char	sOtherUrl[512];		// the zip of the other version: 32-bit for the 64-bit program and the other way round
+	char	sOtherName[128];
 };
 
 
@@ -45,6 +47,13 @@ void Updater_CheckAndPromptInteractive(CWnd *pParent);
 // automatically for local "-dev" builds.
 void Updater_StartBackgroundCheck(CWnd *pMainWnd);
 
+// At the start of the program: says that this is the 64-bit version (until "Don't remind me again" is ticked), then runs
+// the background check above. Waits until no other dialog is open.
+void Updater_Start(CWnd *pMainWnd);
+
+// Help menu: downloads the zip of the other version (32-bit / 64-bit) to where the user wants it.
+void Updater_DownloadOther(CWnd *pParent);
+
 // Window message posted by the background worker when a newer release
 // is detected. lParam carries an opaque context allocated by the worker;
 // the main window passes it to Updater_ShowDialogFromBackgroundResult,
@@ -52,6 +61,9 @@ void Updater_StartBackgroundCheck(CWnd *pMainWnd);
 #define WM_UPDATER_AVAILABLE		(WM_USER + 0x42)
 
 void Updater_ShowDialogFromBackgroundResult(CWnd *pParent, LPARAM lParam);
+
+// The main window is really closing now: puts a downloaded update in place (does nothing if there is none).
+void Updater_InstallStaged(void);
 
 
 #endif	// #ifndef UPDATER_H

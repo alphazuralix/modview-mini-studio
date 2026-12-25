@@ -381,7 +381,7 @@ bool CSkinEd::LoadFile(const std::string &file)
 	RefreshList();
 	Apply();
 	char b[160];
-	sprintf(b, "%d line(s) read from %s.%s", (int)m_rows.size(), file.c_str(), stray ? " Lines with no texture are shown in red." : "");
+	sprintf(b, "%d line(s) read from %.70s.%s", (int)m_rows.size(), file.c_str(), stray ? " Lines with no texture are shown in red." : "");
 	SetStatus(b);
 	return true;
 }

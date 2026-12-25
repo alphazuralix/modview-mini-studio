@@ -1,11 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
 
 # Release version - overridden by CI (-DMODVIEW_VERSION_STRING="1.0.0"). Local
-# dev builds use "2.1.1-dev". The About dialog and VS_VERSION_INFO resources
+# dev builds use "2.2.0-dev". The About dialog and VS_VERSION_INFO resources
 # both pick this up via modview_version.h generated below.
 # ModView Mini-Studio started its own numbering at 1.0.0 (it grew out of ModView 3).
 if(NOT DEFINED MODVIEW_VERSION_STRING)
-    set(MODVIEW_VERSION_STRING "2.1.1-dev")
+    set(MODVIEW_VERSION_STRING "2.2.0-dev")
 endif()
 
 # Parse X.Y[.Z][-suffix] into numeric MAJOR/MINOR/PATCH. We only use the
@@ -54,10 +54,15 @@ set(CMAKE_MFC_FLAG 1)
 # Static runtime (/MT, /MTd)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-# Output executables to Build/ (matching the VS project layout)
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/Build")
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_SOURCE_DIR}/Build")
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_SOURCE_DIR}/Build")
+# The 64-bit program (cmake -A x64) goes to Build/, the 32-bit one (-A Win32) to Build32/
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(MODVIEW_OUT "${CMAKE_SOURCE_DIR}/Build")
+else()
+    set(MODVIEW_OUT "${CMAKE_SOURCE_DIR}/Build32")
+endif()
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${MODVIEW_OUT}")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG "${MODVIEW_OUT}")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE "${MODVIEW_OUT}")
 
 # =============================================================================
 # Source files
@@ -95,9 +100,11 @@ set(MODVIEW_SOURCES
     code/wingclip.cpp
     code/wingclip_ui.cpp
     code/animkeys.cpp
+    code/modelcheck.cpp
     code/animedit.cpp
     code/plainshader.cpp
     code/studio.cpp
+    code/studiobar.cpp
     code/shaderfix.cpp
     code/pk3merge.cpp
     code/recolor_ui.cpp
@@ -285,6 +292,7 @@ target_compile_definitions(ModView PRIVATE
     $<$<CONFIG:Release>:NDEBUG>
     $<$<CONFIG:Release>:_CRT_SECURE_NO_WARNINGS>
     $<$<CONFIG:Debug>:_DEBUG>
+    $<$<EQUAL:${CMAKE_SIZEOF_VOID_P},8>:MODVIEW_X64>      # for modview.rc, which doesn't know _WIN64
 )
 
 # Compiler options
@@ -301,7 +309,7 @@ target_compile_options(ModView PRIVATE
 # Linker options
 target_link_options(ModView PRIVATE
     /SUBSYSTEM:WINDOWS
-    /MACHINE:X86
+    $<IF:$<EQUAL:${CMAKE_SIZEOF_VOID_P},8>,/MACHINE:X64,/MACHINE:X86>
 )
 
 # Link libraries

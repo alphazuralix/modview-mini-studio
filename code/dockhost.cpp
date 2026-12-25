@@ -409,7 +409,7 @@ bool Dock_HandleCommand(UINT nID)
 		case ID_LY_BOTTOM:	g_pDockHost->Attach(CDockHost::SIDE_BOTTOM); return true;
 		case ID_LY_RESET:
 		{
-			if (AfxMessageBox("Put the 3D view back on the right of the model tree, move the toolbar back to the top, and forget the "
+			if (AfxMessageBox("Put the 3D view back on the right of the model tree, move the toolbars back to the top, and forget the "
 							  "remembered sizes and positions of the other windows?", MB_YESNO | MB_ICONQUESTION) != IDYES) return true;
 			g_pDockHost->ResetLayout();
 			extern void Layout_ResetAll(void);		// mainfrm.cpp
